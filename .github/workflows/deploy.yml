@@ -1,0 +1,64 @@
+# Lint + real-data scan + all tests on every push / PR. GitHub Pages is deployed ONLY when every check passed (push to main, or a manual re-run).
+name: ci-deploy
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Cache Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - name: Lint (syntax of every .js / .gs / .sh, static scan)
+        run: |
+          for f in $(git ls-files '*.js'); do node --check "$f" || exit 1; done
+          for f in $(git ls-files '*.gs'); do node -e "new (require('vm').Script)(require('fs').readFileSync('$f','utf8'),{filename:'$f'})" || exit 1; done
+          for f in $(git ls-files '*.sh'); do bash -n "$f" || exit 1; done
+      - name: Build + all tests (server suites + 4 phone-size browser suites + visual checks)
+        run: CA_SHOTS="$PWD/qa-shots" CA_REAL_TILES=0 bash tools/ship.sh test
+      - name: Real-data scan (source + built site). Fails closed.
+        run: node tools/scan_real_data.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-screenshots-and-logs
+          path: |
+            qa-shots
+            test-logs
+      - uses: actions/configure-pages@v5
+        if: github.event_name != 'pull_request'
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: preview-site
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

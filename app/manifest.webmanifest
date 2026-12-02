@@ -1,0 +1,19 @@
+{
+  "name": "Canvassing App by Doorway Partners",
+  "short_name": "Canvassing",
+  "description": "Canvassing App by Doorway Partners — door-to-door canvassing map",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#e31b23",
+  "icons": [
+    {
+      "src": "brand/doorway/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+// Canvassing App 3.0 — app core (from Doorway Field 2.6.1): namespace, bus, roster, roles, setUser, tabs, toast, boot (sign-in: core/Auth.js,
+// branding: core/Brand.js). The server re-checks every owner/manager action. One lead list (no campaign switcher). 0 AI calls.
+(function () {
+  'use strict';
+  const handlers = {};
+  const DF = window.DF = {
+    cfg: window.DF_CONFIG,
+    bus: {
+      on(ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); },
+      emit(ev, data) { (handlers[ev] || []).forEach(fn => { try { fn(data); } catch (e) { console.error('[DF] ' + ev, e); } }); }
+    },
+    $: (sel, root) => (root || document).querySelector(sel),
+    $$: (sel, root) => Array.from((root || document).querySelectorAll(sel)),
+    store: {
+      get(k, d) { try { const v = localStorage.getItem('df.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+      set(k, v) { try { localStorage.setItem('df.' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
+    },
+    auth: { id: '', name: '', role: 'Agent', team: '', campaigns: [], color: '#ffffff' },
+    campaign: '*', lastFlipMs: null, lastCardMs: null
+  };
+  DF.esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  DF.fmtTime = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  // v2.6.1: every NEW PIN is exactly 6 digits (API 1.2.2 refuses shorter ones); existing 4-8 digit PINs keep signing in until changed.
+  DF.PIN_NEW = /^\d{6}$/; DF.PIN_ANY = /^\d{4,8}$/;
+  DF.setPin = (r, pin) => { const t = new Date().toISOString(); return Object.assign(r, { pin: DF.hash(r.id + ':' + pin), pin_digits: 6, pin_set_at: t, updated_at: t }); };   // stamps for merge-safe roster sync
+  DF.hash = s => { let h1 = 0x811c9dc5, h2 = 0x01000193, i, c; s = String(s); for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); h1 ^= c; h1 = Math.imul(h1, 16777619) >>> 0; h2 ^= c + i; h2 = Math.imul(h2, 2246822519) >>> 0; } return ('0000000' + h1.toString(16)).slice(-8) + ('0000000' + h2.toString(16)).slice(-8); };
+
+  // ---- roster (seeded from config, edited in Admin, kept on the device until the API ships) ----
+  DF.roster = {
+    all: () => DF.sync.meta('roster') || DF.cfg.ROSTER,
+    get: key => { key = String(key || '').toLowerCase(); return DF.roster.all().find(r => r.id === key || (r.email && r.email.toLowerCase() === key) || r.name.toLowerCase() === key) || null; },
+    name: key => { if (!key) return 'Unassigned'; const r = DF.roster.get(key); return r ? r.name : String(key); },
+    color: key => { const r = DF.roster.get(key); return r ? r.color : '#ffffff'; },
+    save: list => DF.sync.setMeta('roster', list).then(() => DF.bus.emit('roster:changed'))
+  };
+  DF.firstName = key => { const p = DF.roster.name(key).split(/[\s@]/); return /^\d+$/.test(p[1] || '') ? p[0] + ' ' + p[1] : p[0]; };   // 'Agent 1' stays whole
+  DF.isOwner = () => DF.auth.role === 'Owner';
+  DF.isManager = () => DF.auth.role === 'Owner' || DF.auth.role === 'Manager';
+  DF.campaigns = () => (DF.sync.meta('campaigns') || DF.cfg.CAMPAIGNS).filter(Boolean);
+  DF.myCampaigns = () => DF.isManager() || (DF.auth.campaigns || []).includes('*') ? DF.campaigns() : DF.campaigns().filter(c => DF.auth.campaigns.includes(c));
+  DF.inCampaign = () => true;                                            // 3.0: one lead list; the campaign field stays on each lead for later use
+
+  // ---- toast with optional action (5 s undo) ----
+  let toastTimer = null;
+  DF.toast = function (msg, actionLabel, action, ms) {
+    const t = DF.$('#toast'), btn = DF.$('#toast-action');
+    DF.$('#toast-msg').textContent = msg;
+    btn.hidden = !actionLabel; btn.textContent = actionLabel || '';
+    btn.onclick = () => { t.classList.remove('show'); if (action) action(); };
+    t.classList.add('show'); clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), ms || 2500);
+  };
+  DF.openModal = id => DF.$('#' + id).classList.add('open');
+  DF.closeModal = id => DF.$('#' + id).classList.remove('open');
+
+  DF.renderCampaigns = () => {};
+  DF.setCampaign = c => { DF.campaign = c || '*'; };
+
+  // ---- sign-in: pick your name from the roster (+ PIN if one is set). Honour system until the API verifies identity. ----
+  function setUser(id) {
+    const r = DF.roster.get(id); if (!r) return false;
+    Object.assign(DF.auth, { id: r.id, name: r.name, role: r.role, team: r.team || '', campaigns: r.campaigns || [], color: r.color || '#ffffff' });
+    DF.store.set('user', { id: r.id });
+    DF.campaign = DF.store.get('campaign.' + r.id, DF.isManager() ? '*' : (DF.myCampaigns()[0] || DF.cfg.DEFAULT_CAMPAIGN));
+    DF.$('#me-name').textContent = r.name.split(' ')[0];
+    DF.$('#tab-admin').hidden = !DF.isManager();
+    document.body.classList.toggle('role-manager', DF.isManager());
+    document.body.classList.toggle('role-owner', DF.isOwner());
+    DF.bus.emit('auth:changed', DF.auth);
+    return true;
+  }
+  DF.setUser = setUser;
+  // default campaign at sign-in: Owner / Manager → All Campaigns; reps → their defaultCampaign (else the first assigned one)
+  DF.defaultCampaign = r => !r || r.role !== 'Agent' ? '*' : (r.defaultCampaign && (r.campaigns || []).concat(['*']).some(c => c === r.defaultCampaign || c === '*') ? r.defaultCampaign
+    : (r.campaigns || []).find(c => c !== '*') || DF.cfg.DEFAULT_CAMPAIGN);
+  // sign-in, invites, sessions and re-auth live in core/Auth.js (v2.5.2)
+
+  // ---- 4-tab nav: Map | List | Leaderboard | Team (managers) ----
+  DF.showTab = function (name) {
+    if (name === 'admin' && !DF.isManager()) name = 'map';
+    DF.$$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+    DF.$$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+    DF.currentTab = name;
+    DF.bus.emit('tab:changed', name);
+  };
+
+  async function boot() {
+    DF.$$('.tab').forEach(t => t.addEventListener('click', () => DF.showTab(t.dataset.tab)));
+    DF.$$('[data-close]').forEach(b => b.addEventListener('click', () => DF.closeModal(b.dataset.close)));
+    DF.$('#me-name').addEventListener('click', () => DF.me && DF.me.open());
+    DF.$('#app-version').textContent = 'v' + DF.cfg.VERSION;
+    await DF.sync.open();
+    if (!DF.sync.count() && DF.cfg.FIXTURE_URL) {
+      try { const fx = await (await fetch(DF.cfg.FIXTURE_URL)).json(); await DF.sync.importRows(fx.pins || fx, { source: 'fixture', silent: true }); }
+      catch (e) { console.error('[DF] fixture', e); }
+    }
+    await DF.signIn(await DF.takeInvite());
+    ['card', 'filters', 'list', 'board', 'lasso', 'imports', 'exporter', 'admin', 'adminRoster', 'connect', 'pins', 'pwa', 'cardplus', 'followups', 'me'].forEach(m => DF[m] && DF[m].init && DF[m].init());
+    DF.map.init('map');
+    DF.tools.init();
+    DF.sync.startAuto();
+    DF.showTab('map');
+    if ('serviceWorker' in navigator && DF.cfg.SW !== false) {
+      navigator.serviceWorker.register('sw.js').then(reg => DF.pwa && DF.pwa.watch(reg)).catch(() => {});
+      navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'df-flush') DF.sync.flush(); });
+    }
+    DF.ready = true;
+    DF.bus.emit('app:ready');
+  }
+  document.addEventListener('DOMContentLoaded', () => boot().catch(e => console.error('[DF] boot', e)));
+})();

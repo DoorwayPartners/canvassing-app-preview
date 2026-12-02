@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Roll the preview back to an earlier deploy.   bash tools/rollback.sh --list   |   bash tools/rollback.sh <tag>
+# Re-publishes that tag's exact files as a NEW commit on main (history is kept; CI + Pages run as usual, ~2 min).
+set -euo pipefail
+REPO="${PREVIEW_REPO:-DoorwayPartners/canvassing-app-preview}"; OWNER="${REPO%%/*}"; NAME="${REPO##*/}"
+URL="https://$(echo "$OWNER" | tr A-Z a-z).github.io/$NAME/"
+[[ -z "${1:-}" ]] && { echo 'usage: bash tools/rollback.sh --list | <tag>'; exit 2; }
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+git clone -q "https://github.com/$REPO.git" "$TMP/pub"
+if [[ "$1" == "--list" ]]; then git -C "$TMP/pub" for-each-ref --sort=-creatordate --format='%(refname:short)  %(creatordate:iso)  %(subject)' refs/tags | head -20; exit 0; fi
+cd "$TMP/pub"; git rev-parse -q --verify "refs/tags/$1" >/dev/null || { echo "no such tag: $1 (try --list)"; exit 1; }
+T0=$(date +%s)
+git rm -rq . >/dev/null; git checkout "$1" -- . 
+git -c user.name="Kim (Grok Bot)" -c user.email="canvassing-preview@users.noreply.github.com" commit -qm "rollback to $1" --allow-empty && git push -q origin HEAD:main
+sleep 6; RUN=$(gh run list -R "$REPO" -w ci-deploy -L 1 --json databaseId -q '.[0].databaseId')
+gh run watch "$RUN" -R "$REPO" --exit-status --interval 5 >/dev/null && echo "ROLLED BACK to $1 — live: $URL ($(( $(date +%s)-T0 ))s)" || { echo "CI failed: gh run view $RUN -R $REPO --log-failed"; exit 1; }

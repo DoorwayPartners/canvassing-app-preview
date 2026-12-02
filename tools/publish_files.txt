@@ -1,0 +1,23 @@
+# Files that may be published (public preview repo). Anything not listed here is never pushed. One path or directory per line.
+package.json
+package-lock.json
+README.md
+.gitignore
+.github/workflows/deploy.yml
+app
+server
+tools/ship.sh
+tools/brand.js
+tools/bundle_server.js
+tools/stamp.js
+tools/scan_real_data.js
+tools/deploy.sh
+tools/rollback.sh
+tools/publish_files.txt
+tests/gas_mock.js
+tests/check_env.js
+tests/scan_app.js
+tests/test_canvass_api.js
+tests/test_field_api.js
+tests/test_field_api_v122.js
+tests/e2e

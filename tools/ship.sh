@@ -27,7 +27,9 @@ tests() {
   local T0=$(date +%s); rm -f test-logs/timing.tsv
   export CA_GEO_FIX="$PWD/test-logs/geo-fixtures"; node tools/make_geo_test_csvs.js > /dev/null   # fake importer CSVs are generated per run from the demo doors (not published)
   # each spec is timed (seconds) so the self-audit below can flag slow ones; stand-in map tiles are the default (CA_REAL_TILES=1 opts in)
-  run() { local n="$1"; shift; ( local s=$(date +%s); "$@" > "test-logs/$n.log" 2>&1; local r=$?; printf '%s\t%s\t%s\n' "$n" "$(( $(date +%s) - s ))" "$r" >> test-logs/timing.tsv; exit $r ) & pids+=($!); names+=("$n"); }
+  # at most CA_JOBS specs at a time (default: half the cores, min 2): a 4-core CI runner starved by 20 parallel browsers timed out; frame-time specs run alone
+  local JOBS=${CA_JOBS:-$(( $(nproc) / 2 < 2 ? 2 : $(nproc) / 2 ))}
+  run() { local n="$1"; shift; while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.4; done; ( local s=$(date +%s); "$@" > "test-logs/$n.log" 2>&1; local r=$?; printf '%s\t%s\t%s\n' "$n" "$(( $(date +%s) - s ))" "$r" >> test-logs/timing.tsv; exit $r ) & pids+=($!); names+=("$n"); }
   run api        node tests/test_canvass_api.js
   run api_core   node tests/test_field_api.js
   run api_v122   node tests/test_field_api_v122.js
@@ -46,10 +48,11 @@ tests() {
   run e2e_csvst  node tests/e2e/csv_status.js
   # tests/e2e/tiles_smoke.js (real Esri tiles) runs only against the live URL after a deploy: CA_LIVE_URL=… node tests/e2e/tiles_smoke.js
   run map_geo    node tests/test_map_layers.js
-  run e2e_layers node tests/e2e/map_layers.js
   report() { for i in "${!pids[@]}"; do
     if wait "${pids[$i]}"; then echo "  PASS ${names[$i]}  $(tail -1 "test-logs/${names[$i]}.log")"; else rc=1; echo "  FAIL ${names[$i]}  (test-logs/${names[$i]}.log)"; grep -E '✗' "test-logs/${names[$i]}.log" | head -8 || tail -5 "test-logs/${names[$i]}.log"; fi
   done; pids=(); names=(); }
+  report
+  run e2e_layers node tests/e2e/map_layers.js   # frame-count assertions (◎ glide): run alone
   report
   run e2e_perf   node tests/e2e/map_perf.js     # map speed (tile counts, clusters, 3,000-pin FPS) runs alone: frame times need a quiet CPU
   report

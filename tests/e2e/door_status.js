@@ -115,9 +115,14 @@ const WANT = { NEW: 'Prospects', NH1: 'Not Home 1', NH2: 'Not Home 2', NH3: 'Not
   await p.evaluate(() => { const el = DF.$('#map-legend'); if (el) el.hidden = false; });
   await t.shot('preview/v3.3/pins/legend.png');
   const DEST = '/workspace/canvassing-app-screens/preview/v3.3/pins';
-  fs.mkdirSync(DEST, { recursive: true });
-  for (const f of ['z19-close.png', 'z18.png', 'z17.png', 'z15-clusters.png', 'z11.png', 'legend.png']) {
-    const src = path.join(shotDir, f); if (fs.existsSync(src) && path.resolve(shotDir) !== path.resolve(DEST)) fs.copyFileSync(src, path.join(DEST, f));
+  // t.shot already wrote under CA_SHOTS; copy to the box folder only when that path exists and is writable (CI uses qa-shots)
+  if (path.resolve(shotDir) !== path.resolve(DEST)) {
+    try {
+      fs.mkdirSync(DEST, { recursive: true });
+      for (const f of ['z19-close.png', 'z18.png', 'z17.png', 'z15-clusters.png', 'z11.png', 'legend.png']) {
+        const src = path.join(shotDir, f); if (fs.existsSync(src)) fs.copyFileSync(src, path.join(DEST, f));
+      }
+    } catch (e) { if (e && e.code !== 'EACCES' && e.code !== 'ENOENT') throw e; }
   }
   // ---- 3. door card: colour grid + grouped outcomes ----
   const d1 = await p.evaluate(() => DF.sync.all().find(r => r.status_code === 'NEW').lead_id);

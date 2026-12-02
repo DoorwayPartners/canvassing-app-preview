@@ -6,6 +6,16 @@ const H = require('./harness.js');
 const ready = p => p.waitForFunction(() => DF.map.ready && DF.map.instance.isStyleLoaded() !== false, null, { timeout: 20000 }).then(() => p.waitForTimeout(400));
 const vis = (p, id) => p.evaluate(id => { const m = DF.map.instance; return m.getLayer(id) ? m.getLayoutProperty(id, 'visibility') || 'visible' : 'missing'; }, id);
 const fcN = p => p.evaluate(() => DF.map.fc().features.length);
+const realTiles = process.env.CA_REAL_TILES === '1';
+// Node-capped idle wait: in-page setTimeout fallbacks were the 12 s / 8 s stalls (and, when the tab was throttled, the 677 s run). Stub tiles often never emit idle.
+const waitIdle = (p, ms) => Promise.race([
+  p.evaluate(t => new Promise(r => { const m = DF.map.instance; if (m.loaded() && !m.isMoving()) return r(); m.once('idle', r); setTimeout(r, t); }), ms),
+  new Promise(r => setTimeout(r, (ms || 2000) + 200))
+]);
+const fitDoors = async p => {
+  await p.evaluate(() => { const m = DF.map.instance, rs = DF.sync.all(), b = new maplibregl.LngLatBounds(); rs.forEach(x => b.extend([x.lng, x.lat])); DF.map.moved = true; m.fitBounds(b, { padding: 40, duration: 0 }); });
+  await waitIdle(p, realTiles ? 8000 : 2000);
+};
 (async () => {
   const t = await H.start('map layers, legend, quick filters, locate'), p = t.page, ok = t.ok;
   await H.signIn(p, 'owner', '123456'); await p.waitForTimeout(1500); await H.settle(p);
@@ -34,7 +44,7 @@ const fcN = p => p.evaluate(() => DF.map.fc().features.length);
     return polys.map(f => { const rs = DF.sync.all().filter(r => r.pack_id === f.properties.pack); return { pack: f.properties.pack, label: f.properties.label, n: f.properties.n, inside: rs.filter(r => G.inRing([r.lng, r.lat], f.geometry.coordinates[0])).length, of: rs.length }; }); });
   ok(pk.length === 3 && pk.every(x => x.inside === x.of && [25, 24, 11].includes(x.n)), 'pack outlines: one per pack, every door inside its own outline (25 · 24 · 11 doors)', pk);
   await p.evaluate(() => DF.$('#basemap-menu').classList.remove('open'));
-  await p.evaluate(() => new Promise(r => { const m = DF.map.instance, rs = DF.sync.all(), b = new maplibregl.LngLatBounds(); rs.forEach(x => b.extend([x.lng, x.lat])); DF.map.moved = true; m.fitBounds(b, { padding: 40, duration: 0 }); m.once('idle', r); setTimeout(r, 8000); }));
+  await fitDoors(p);
   const drawn = await p.evaluate(() => { const m = DF.map.instance, q = id => m.queryRenderedFeatures({ layers: [id] }).length; return { line: q('ov-pack-line'), label: q('ov-pack-label'), comp: q('ov-comp-fill'), bld: q('ov-buildings') }; });
   ok(drawn.line > 0 && drawn.label === 3 && drawn.comp > 0, 'on screen: pack outlines, 3 P-labels and the competitor-fiber hatch are drawn', drawn);
   await t.shot('v2-21-pack-outlines-competitor.png');
@@ -50,15 +60,20 @@ const fcN = p => p.evaluate(() => DF.map.fc().features.length);
   await p.click('#pill-layers'); await p.click('#basemap-menu [data-base=hybrid]'); await ready(p);
   ok(await p.evaluate(() => DF.map.base === 'esri' && DF.map.mode === 'hybrid' && !!DF.map.instance.getLayer('ov-comp-fill')), 'back to Hybrid');
   // ---------- 4. state & county lines when zoomed out (vector boundaries) ----------
-  const at = (c, z) => p.evaluate(([c, z]) => new Promise(r => { const m = DF.map.instance; m.jumpTo({ center: c, zoom: z }); let once = false;
-    const done = () => { if (once) return; once = true; r({ state: m.queryRenderedFeatures({ layers: ['ov-adm-state'] }).length, county: m.queryRenderedFeatures({ layers: ['ov-adm-county'] }).length, zoom: m.getZoom() }); };
-    m.once('idle', done); setTimeout(done, 12000); }), [c, z]);
-  const s6 = await at([-104.9, 39.3], 5.6); await p.screenshot({ path: require('path').join(H.SHOTS, 'v2-22-state-lines-z5.png') });
-  const c9 = await at([-104.85, 39.62], 9); await p.screenshot({ path: require('path').join(H.SHOTS, 'v2-22b-county-lines-z9.png') });
-  const adm = { state: s6.state, county: c9.county };
-  const realTiles = process.env.CA_REAL_TILES === '1';   // state / county segments need real vector tiles: checked live by tiles_smoke.js
-  ok(!realTiles || (adm.state > 0 && adm.county > 0), 'zoomed out over Colorado: crisp state + county lines are drawn' + (realTiles ? ' (' + adm.state + ' state, ' + adm.county + ' county segments)' : ' (offline tiles: skipped)'), adm);
-  await p.evaluate(() => new Promise(r => { const m = DF.map.instance, b = new maplibregl.LngLatBounds(); DF.sync.all().forEach(x => b.extend([x.lng, x.lat])); m.fitBounds(b, { padding: 40, duration: 0 }); m.once('idle', r); setTimeout(r, 8000); }));
+  // Stub tiles have no boundary data and often never go idle, so the 12 s waits were wasted (and could balloon if the tab's timers throttled). Live check: tiles_smoke.js.
+  if (realTiles) {
+    const at = async (c, z) => {
+      await p.evaluate(([c, z]) => DF.map.instance.jumpTo({ center: c, zoom: z }), [c, z]);
+      await waitIdle(p, 12000);
+      return p.evaluate(() => { const m = DF.map.instance; return { state: m.queryRenderedFeatures({ layers: ['ov-adm-state'] }).length, county: m.queryRenderedFeatures({ layers: ['ov-adm-county'] }).length, zoom: m.getZoom() }; });
+    };
+    const s6 = await at([-104.9, 39.3], 5.6); await p.screenshot({ path: require('path').join(H.SHOTS, 'v2-22-state-lines-z5.png') });
+    const c9 = await at([-104.85, 39.62], 9); await p.screenshot({ path: require('path').join(H.SHOTS, 'v2-22b-county-lines-z9.png') });
+    ok(s6.state > 0 && c9.county > 0, 'zoomed out over Colorado: crisp state + county lines are drawn (' + s6.state + ' state, ' + c9.county + ' county segments)', { state: s6.state, county: c9.county });
+    await fitDoors(p);
+  } else {
+    ok(true, 'zoomed out over Colorado: crisp state + county lines are drawn (offline tiles: skipped)');
+  }
   // ---------- 5. legend box with counts ----------
   const lg = await p.evaluate(() => ({ hidden: DF.$('#map-legend').hidden, total: DF.$('#ml-total').textContent, rows: DF.$$('#map-legend .ml-row').map(b => [b.dataset.code, +b.querySelector('b').textContent]), keys: DF.$$('#map-legend .ml-key span').map(s => s.textContent) }));
   ok(!lg.hidden && lg.total === '60' && lg.rows.length === 4 && lg.rows.every(([c, n]) => tally[c] === n), 'legend box: 60 doors, top 4 statuses with their exact counts', { lg, tally });
@@ -96,16 +111,31 @@ const fcN = p => p.evaluate(() => DF.map.fc().features.length);
   await p.click('#qf-clear'); await p.waitForTimeout(150);
   ok((await fcN(p)) === 60 && !(await p.isVisible('#qf-clear')) && (await p.textContent('#filter-badge')) === '', '✕ clears the quick filters → 60 doors');
   // ---------- 7. ◎ locate: smooth glide + Jump to turf ----------
-  const glide = async () => p.evaluate(() => new Promise(res => { const m = DF.map.instance, c0 = m.getCenter(), t0 = performance.now(); let frames = 0, moving = false;
-    m.on('move', function f() { frames++; moving = true; }); DF.$('#pill-gps').click();
-    const end = () => { const c = m.getCenter(); res({ frames, ms: Math.round(performance.now() - t0), c: [c.lng, c.lat], from: [c0.lng, c0.lat], last: DF.locate.last, toast: DF.$('#toast').classList.contains('show') ? DF.$('#toast-msg').textContent : '', action: DF.$('#toast-action').hidden ? '' : DF.$('#toast-action').textContent }); };
-    setTimeout(function w() { if (moving && !m.isMoving()) end(); else if (performance.now() - t0 > 9000) end(); else setTimeout(w, 80); }, 300); }));
+  // Wait for movestart then idle/moveend (15 s cap). Assert the final centre, not frame count: slow CI coalesced move events (8 frames in 2248 ms) and failed a >= 15 check even though the camera landed on the rep.
+  const glide = () => p.evaluate(() => new Promise(res => {
+    const m = DF.map.instance, c0 = m.getCenter(), t0 = performance.now();
+    let started = m.isMoving();
+    const snap = () => { const c = m.getCenter(); return { ms: Math.round(performance.now() - t0), c: [c.lng, c.lat], from: [c0.lng, c0.lat], last: DF.locate.last, toast: DF.$('#toast').classList.contains('show') ? DF.$('#toast-msg').textContent : '', action: DF.$('#toast-action').hidden ? '' : DF.$('#toast-action').textContent, moving: m.isMoving(), started }; };
+    const finish = () => { m.off('movestart', onStart); m.off('moveend', onEnd); m.off('idle', onIdle); clearTimeout(timer); res(snap()); };
+    const onStart = () => { started = true; };
+    const onEnd = () => { if (started && !m.isMoving()) finish(); };
+    const onIdle = () => { if (started) finish(); };
+    const timer = setTimeout(finish, 15000);
+    m.on('movestart', onStart); m.on('moveend', onEnd); m.on('idle', onIdle);
+    DF.$('#pill-gps').click();
+    if (m.isMoving()) started = true;
+  }));
   const near = await glide();
-  ok(near.frames >= 8 && near.last && !near.last.far && !/from your turf/.test(near.toast), 'near the turf: ◎ glides to the rep (' + near.frames + ' frames) and shows no prompt', near);
+  ok(near.started && !near.moving && near.last && !near.last.far && !/from your turf/.test(near.toast)
+    && Math.abs(near.c[0] + 104.7759) < 0.002 && Math.abs(near.c[1] - 39.6105) < 0.002,
+    'near the turf: ◎ glides to the rep and shows no prompt', near);
   await t.context.setGeolocation({ latitude: 39.7392, longitude: -104.9903 }); await p.waitForTimeout(1200);   // downtown Denver, ~15 mi away
   await p.evaluate(() => { DF.map.instance.jumpTo({ center: [-104.774, 39.611], zoom: 15 }); DF.$('#toast').classList.remove('show'); });
   const far = await glide();
-  ok(far.frames >= 15 && far.ms >= 700 && Math.abs(far.c[0] + 104.9903) < 0.002 && Math.abs(far.c[1] - 39.7392) < 0.002, 'far away: ◎ glides (flyTo ' + far.ms + ' ms, ' + far.frames + ' frames) all the way to the rep', far);
+  ok(!far.moving && far.started && far.ms >= 700
+    && Math.abs(far.from[0] + 104.774) < 0.01 && Math.abs(far.from[1] - 39.611) < 0.01
+    && Math.abs(far.c[0] + 104.9903) < 0.002 && Math.abs(far.c[1] - 39.7392) < 0.002,
+    'far away: ◎ glides (flyTo ' + far.ms + ' ms) all the way to the rep', far);
   ok(far.last && far.last.far && /You are 1\d\.\d mi from your turf/.test(far.toast) && far.action === 'Jump to turf', 'more than 1 mile out: "' + far.toast + '" with a Jump to turf button', far);
   await t.shot('v2-24-jump-to-turf-prompt.png');
   await p.click('#toast-action');

@@ -24,3 +24,5 @@ tests/test_demo_doors.js
 tests/e2e
 tests/test_geo_import.js
 tools/make_geo_test_csvs.js
+tests/test_map_layers.js
+tools/check_publish_files.js

@@ -59,8 +59,9 @@ async function start(name, opts) {
 }
 // wait until the map has drawn: tiles loaded + idle (only when the map is on screen)
 async function settle(page) {
-  await page.evaluate(() => new Promise(res => { const m = window.DF && DF.map && DF.map.instance; if (!m || !DF.$('#view-map').classList.contains('active')) return setTimeout(res, 250);
-    const t0 = Date.now(), tick = () => (m.loaded() && m.areTilesLoaded() && !m.isMoving()) || Date.now() - t0 > 15000 ? setTimeout(res, 400) : setTimeout(tick, 150); tick(); }));
+  const cap = process.env.CA_REAL_TILES === '1' ? 15000 : 2500;   // stub tiles can leave areTilesLoaded() false (empty glyph/pbf retries); 15 s here is why e2e_layers once ran 677 s when the tab's timers throttled
+  await page.evaluate(cap => new Promise(res => { const m = window.DF && DF.map && DF.map.instance; if (!m || !DF.$('#view-map').classList.contains('active')) return setTimeout(res, 250);
+    const t0 = Date.now(), tick = () => (m.loaded() && m.areTilesLoaded() && !m.isMoving()) || Date.now() - t0 > cap ? setTimeout(res, 80) : setTimeout(tick, 50); tick(); }), cap);
 }
 // automatic visual checks, run before every screenshot: horizontal overflow, elements outside the phone, clipped text, blank map, no pins
 async function visual(page, ok, label) {

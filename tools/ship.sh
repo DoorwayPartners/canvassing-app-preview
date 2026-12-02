@@ -14,6 +14,7 @@ PREVIEW_REPO="${PREVIEW_REPO:-DoorwayPartners/canvassing-app-preview}"
 VER=$(sed -n "s/.*VERSION: '\([^']*\)'.*/\1/p" app/config.public.js | head -1)
 
 build() {
+  node tools/check_publish_files.js
   node tools/brand.js "${BRAND_ARGS[@]}"
   node tools/bundle_server.js
   node tools/stamp.js
@@ -48,11 +49,10 @@ tests() {
   run e2e_csvst  node tests/e2e/csv_status.js
   # tests/e2e/tiles_smoke.js (real Esri tiles) runs only against the live URL after a deploy: CA_LIVE_URL=… node tests/e2e/tiles_smoke.js
   run map_geo    node tests/test_map_layers.js
+  run e2e_layers node tests/e2e/map_layers.js   # locate now asserts final centre after idle, not frame counts, so it can share the pool
   report() { for i in "${!pids[@]}"; do
     if wait "${pids[$i]}"; then echo "  PASS ${names[$i]}  $(tail -1 "test-logs/${names[$i]}.log")"; else rc=1; echo "  FAIL ${names[$i]}  (test-logs/${names[$i]}.log)"; grep -E '✗' "test-logs/${names[$i]}.log" | head -8 || tail -5 "test-logs/${names[$i]}.log"; fi
   done; pids=(); names=(); }
-  report
-  run e2e_layers node tests/e2e/map_layers.js   # frame-count assertions (◎ glide): run alone
   report
   run e2e_perf   node tests/e2e/map_perf.js     # map speed (tile counts, clusters, 3,000-pin FPS) runs alone: frame times need a quiet CPU
   report

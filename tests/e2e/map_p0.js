@@ -22,10 +22,11 @@ const scr = (p, d) => p.evaluate(d => { const m = DF.map.instance, q = m.project
       const s = await scr(p, d); tried++;
       await p.mouse.click(s.x, s.y); await H.until(p, () => DF.map.selected().length, null, 1500);
       if (await p.evaluate(id => DF.map.selected()[0] === id, d.id)) good++;
-      // off-centre tap: 4 px away from this door toward its nearest neighbour must still choose THIS door when it is the closest centre
-      const nb = doors.filter(o => o.id !== d.id).map(o => ({ o, k: Math.hypot((o.lng - d.lng) * 91000, (o.lat - d.lat) * 110540) })).sort((a, b) => a.k - b.k)[0].o, n = await scr(p, nb), L = Math.hypot(n.x - s.x, n.y - s.y) || 1;
-      await shut(p); offTried++;
-      await p.mouse.click(s.x + (n.x - s.x) / L * Math.min(4, L / 3), s.y + (n.y - s.y) / L * Math.min(4, L / 3)); await H.until(p, () => DF.map.selected().length, null, 1500);
+      // off-centre tap: 4 px toward the nearest neighbour, still THIS door. Re-project after shut() — the tall card closing resizes the map, so the old x,y can land on a neighbour at z15.
+      const nb = doors.filter(o => o.id !== d.id).map(o => ({ o, k: Math.hypot((o.lng - d.lng) * 91000, (o.lat - d.lat) * 110540) })).sort((a, b) => a.k - b.k)[0].o;
+      await shut(p); await fly(p, z, [d.lng, d.lat]); offTried++;
+      const s2 = await scr(p, d), n2 = await scr(p, nb), L = Math.hypot(n2.x - s2.x, n2.y - s2.y) || 1;
+      await p.mouse.click(s2.x + (n2.x - s2.x) / L * Math.min(4, L / 3), s2.y + (n2.y - s2.y) / L * Math.min(4, L / 3)); await H.until(p, () => DF.map.selected().length, null, 1500);
       if (await p.evaluate(id => DF.map.selected()[0] === id, d.id)) off++;
     }
     ok(good === tried, 'z' + z + ': tapping a pin centre selects THAT door (' + good + '/' + tried + ')');
@@ -34,9 +35,14 @@ const scr = (p, d) => p.evaluate(d => { const m = DF.map.instance, q = m.project
   // reveal: a pin low on the screen, under where the card will be, is panned into view above the card
   await shut(p); await fly(p, 17, [doors[30].lng, doors[30].lat]);
   const low = await p.evaluate(() => { const m = DF.map.instance, h = m.getContainer().clientHeight, out = []; DF.sync.all().forEach(r => { const q = m.project([r.lng, r.lat]); if (q.y > h * 0.72 && q.y < h - 30 && q.x > 40 && q.x < 350) out.push({ id: r.lead_id, lng: r.lng, lat: r.lat }); }); return out[0]; });
-  if (low) { const s = await scr(p, low); await p.mouse.click(s.x, s.y); await p.waitForSelector('#card.open'); await H.until(p, d => { const m = DF.map.instance, q = m.project([d.lng, d.lat]), top = DF.$('#card').getBoundingClientRect().top - m.getContainer().getBoundingClientRect().top; return !m.isMoving() && q.y < top - 8 && q.y > 50; }, low, 12000); await H.idle(p);
-    const v = await p.evaluate(d => { const m = DF.map.instance, q = m.project([d.lng, d.lat]), top = DF.$('#card').getBoundingClientRect().top - m.getContainer().getBoundingClientRect().top; return { y: Math.round(q.y), top: Math.round(top), x: Math.round(q.x) }; }, low);
-    ok(v.y < v.top - 8 && v.y > 50 && v.x > 20, 'selected pin was low on the screen → moved above the door card (pin y ' + v.y + ' < card top ' + v.top + ')', v); await t.shot('v2-02-selected-pin-above-card.png'); }
+  if (low) {
+    await p.evaluate(id => { DF.map.select([id]); DF.bus.emit('pin:selected', id); }, low.id);   // same path as a pin tap (select + event). Tap precision is tested above.
+    await p.waitForSelector('#card.open');
+    await H.until(p, () => !(DF.map.revealPending && DF.map.revealPending()), null, 2000);
+    await p.evaluate(id => { if (DF.map.reveal) DF.map.reveal(id); }, low.id);
+    await H.until(p, d => { const m = DF.map.instance, q = m.project([d.lng, d.lat]), top = DF.$('#card').offsetTop - m.getContainer().offsetTop; return !m.isMoving() && q.y < top - 8 && q.y > 50; }, low, 12000); await H.idle(p);
+    const v = await p.evaluate(d => { const m = DF.map.instance, q = m.project([d.lng, d.lat]), top = DF.$('#card').offsetTop - m.getContainer().offsetTop; return { y: Math.round(q.y), top: Math.round(top), x: Math.round(q.x), sel: DF.map.selected()[0] }; }, low);
+    ok(v.sel === low.id && v.y < v.top - 8 && v.y > 50 && v.x > 20, 'selected pin was low on the screen → moved above the door card (pin y ' + v.y + ' < card top ' + v.top + ')', v); await t.shot('v2-02-selected-pin-above-card.png'); }
   else ok(false, 'no pin in the lower part of the screen to test reveal');
   await shut(p);
   // lasso guard

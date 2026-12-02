@@ -252,8 +252,11 @@
     }
     DF.map.reveal = reveal; DF.map.revealPending = () => revealT.length > 0;   // true from a pin tap until the second reveal check has run (tests wait on it)
     let revealT = [];
-    DF.bus.on('pin:selected', id => { revealT.forEach(clearTimeout); revealT = [setTimeout(() => reveal(id), 380), setTimeout(() => { reveal(id); revealT = []; }, 900)]; });   // card slide-in, then again after any card-height change
-    if (window.ResizeObserver) new ResizeObserver(() => map && map.resize()).observe(container instanceof Element ? container : document.getElementById(container));   // banner / keyboard / rotation resize the map box
+    DF.bus.on('pin:selected', id => { revealT.forEach(clearTimeout); revealT = [setTimeout(() => reveal(id), 380), setTimeout(() => { reveal(id); revealT = []; }, 900)]; });   // card slide-in, then a late retry
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => map && map.resize()).observe(container instanceof Element ? container : document.getElementById(container));   // banner / keyboard / rotation resize the map box
+      const cardEl = DF.$('#card'); if (cardEl) new ResizeObserver(() => { const id = selected.size === 1 ? selected.values().next().value : null; if (id) reveal(id); }).observe(cardEl);  // tall grid can finish after the 900 ms retry
+    }
     DF.map.instance = map;  // CLUSTER settings, cluster images + pin taps are unchanged from v2.1
     renderLegend();
   }

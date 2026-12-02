@@ -16,15 +16,17 @@ function serve() {
   }).listen(0, '127.0.0.1', () => res(srv)); });
 }
 const reach = () => new Promise(res => { const q = require('https').get('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/15/12451/6247', { timeout: 4000 }, r => { r.resume(); res(r.statusCode === 200); }); q.on('error', () => res(false)); q.on('timeout', () => { q.destroy(); res(false); }); });
-async function start(name) {
+async function start(name, opts) {
+  opts = opts || {};
   console.log('Canvassing App e2e · ' + name);
   if (!fs.existsSync(path.join(SITE, 'index.html'))) throw new Error('run bash tools/ship.sh build first');
   fs.mkdirSync(SHOTS, { recursive: true });
   const { chromium, devices } = require('playwright');
-  const srv = await serve(), base = 'http://127.0.0.1:' + srv.address().port + '/';
+  const LIVE = process.env.CA_LIVE_URL;   // CA_LIVE_URL=https://… runs the same specs against the published preview (real unpkg MapLibre, no local server)
+  const srv = LIVE ? { close() {} } : await serve(), base = LIVE || 'http://127.0.0.1:' + srv.address().port + '/';
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const context = await browser.newContext(Object.assign({}, devices['iPhone 13'], { serviceWorkers: 'block', permissions: ['geolocation'], geolocation: { latitude: 39.6690, longitude: -104.7605 }, acceptDownloads: true }));
-  await context.route('https://unpkg.com/maplibre-gl@4.7.1/dist/*', r => r.fulfill({ path: path.join(ML, path.basename(new URL(r.request().url()).pathname)) }));
+  const context = await browser.newContext(Object.assign({}, devices['iPhone 13'], { serviceWorkers: 'block', permissions: opts.noGeo ? [] : ['geolocation'], geolocation: { latitude: 39.6105, longitude: -104.7759 }, acceptDownloads: true }));
+  if (!LIVE) await context.route('https://unpkg.com/maplibre-gl@4.7.1/dist/*', r => r.fulfill({ path: path.join(ML, path.basename(new URL(r.request().url()).pathname)) }));
   const real = process.env.CA_REAL_TILES === '0' ? false : await reach();   // real imagery when the box is online, else a patterned stand-in tile (never blank)
   console.log('  map tiles: ' + (real ? 'real (Esri)' : 'stand-in pattern'));
   if (!real) await context.route(/arcgisonline\.com|nationalmap\.gov|google\.com|openfreemap\.org|nominatim/, r => {   // CA_REAL_TILES=1: real map imagery for screenshots
@@ -33,8 +35,9 @@ async function start(name) {
     if (/nominatim/.test(u)) return r.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*' } });
     return r.fulfill({ body: TILE, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } });
   });
-  await context.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));
-    if (!localStorage.getItem('df.installDismissed')) localStorage.setItem('df.installDismissed', String(Date.now())); });
+  await context.addInitScript(OPT => { window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));
+    if (!OPT.install && !localStorage.getItem('df.installDismissed')) localStorage.setItem('df.installDismissed', String(Date.now())); if (OPT.permState && navigator.permissions) { const q = navigator.permissions.query.bind(navigator.permissions); navigator.permissions.query = d => d && d.name === 'geolocation' ? Promise.resolve({ state: OPT.permState, onchange: null }) : q(d); }
+    if (OPT.countGeo) { window.__geo = 0; ['getCurrentPosition', 'watchPosition'].forEach(k => { const o = navigator.geolocation[k].bind(navigator.geolocation); navigator.geolocation[k] = function () { window.__geo++; return o.apply(null, arguments); }; }); } }, { install: !!opts.install, countGeo: !!opts.countGeo, permState: opts.permState || '' });
   const page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(String(e && e.stack || e)));
   page.on('console', m => { if (m.type() === 'error' && !/favicon|404|net::ERR/.test(m.text())) errors.push('console: ' + m.text()); });

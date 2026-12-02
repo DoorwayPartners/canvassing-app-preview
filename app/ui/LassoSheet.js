@@ -64,7 +64,7 @@
     return legs;
   }
   async function makeRoute() {
-    const fix = await DF.tools.locateOnce(30000), origin = fix ? fix.ll : null;
+    const fix = await DF.tools.locateOnce(30000, true), origin = fix ? fix.ll : null;
     route = buildRoute(origin);
     DF.map.setRoute(route.map(r => [r.lng, r.lat]));
     const legs = googleLegs(route, origin ? origin[1] + ',' + origin[0] : '');

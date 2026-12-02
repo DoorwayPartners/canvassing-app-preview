@@ -6,7 +6,7 @@ window.DF_CONFIG = (function () {
   ENV_KEYS.forEach(k => { if (typeof src[k] === 'string') env[k] = src[k]; });   // whitelist: config.env.js can never inject a roster
   try { if (env.API_URL) localStorage.setItem('df.env_api', env.API_URL); else { const last = localStorage.getItem('df.env_api'); if (/^https:\/\//.test(last || '')) env.API_URL = last; } } catch (e) { /* private mode */ }
   return Object.assign({
-  VERSION: '3.0.0',
+  VERSION: '3.1.0',
   ORG_ID: 'default',
   DB_NAME: 'canvassing_app',     // IndexedDB name on the phone
   API_URL: '',                 // stays blank here: the Sync URL lives in config.env.js ('demo' = the in-browser preview backend with fake data)
@@ -22,7 +22,7 @@ window.DF_CONFIG = (function () {
   // ---- the door card: 6 big buttons (NH = Not Home, counts up NH1 → NH2 → NH3 on its own) + More ----
   BUTTONS: ['NH', 'GB', 'P_GB', 'NI', 'APPT', 'SOLD'],
   MORE: ['PVL', 'NEW'],
-  FEATURES: { autoNext: true, lockNorth: false, routes: true, pinEditor: true, export: true, connect: true },
+  FEATURES: { autoNext: true, lockNorth: true, routes: true, pinEditor: true, export: true, connect: true },
   CAMPAIGNS: ['Leads'],        // one list in the stripped app (the field stays on every lead for later multi-list use)
   DEFAULT_CAMPAIGN: 'Leads',
   SMS_TEMPLATE: 'Hey {first}, I stopped by on {street} today — text me back when you have 2 minutes!',

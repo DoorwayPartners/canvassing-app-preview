@@ -22,6 +22,6 @@ const H = require('./harness.js'), fs = require('fs'), path = require('path');
   ok(await p.evaluate(() => document.title === 'Greenline Field'), 'brand choice kept after reload (preview only)');
   await p.click('#me-name'); await p.selectOption('#me-brand', 'doorway'); await p.click('#modal-me [data-close="modal-me"]');
   ok(await p.evaluate(() => document.title === 'Canvassing App by Doorway Partners'), 'back to the default brand');
-  ok(/v3\.0\.0 · preview/.test(await p.evaluate(() => (DF.me.open(), DF.$('#me-version').textContent))), 'Me shows brand · version · preview');
+  ok(/v3\.\d+\.\d+ · preview/.test(await p.evaluate(() => (DF.me.open(), DF.$('#me-version').textContent))), 'Me shows brand · version · preview');
   await t.done();
 })().catch(e => { console.error(e); process.exit(1); });

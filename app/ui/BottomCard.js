@@ -19,6 +19,7 @@
   }
   function captureGps(ev) {
     const lead = DF.sync.get(ev.lead_id); if (!lead) return Promise.resolve(null);
+    if (DF.gps && DF.gps.nudge) DF.gps.nudge();
     return DF.tools.locateFresh(800).then(fix => DF.sync.append({ type: 'gps_fix', ref: ev.event_id, lead_id: ev.lead_id, campaign: ev.campaign,
       ft: fix ? Math.round(haversine(fix.ll, [lead.lng, lead.lat]) * 3.281) : null, acc_ft: fix ? Math.round(fix.acc * 3.281) : null, gps: fix ? 'ok' : 'unavailable', fix: fix ? fix.fix : 'none', age_s: fix ? fix.age_s : null }));
   }

@@ -8,7 +8,18 @@
   const WATCH = { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }, JITTER_M = 4;
   const LOW = { enableHighAccuracy: false, maximumAge: 30000, timeout: 20000 };   // v2.5.1: Android "Precise location" off → network / approximate fix
   const DENIED = 'Enable Location permission in browser settings for GPS';
-  let watchId = null, lastPos = null, lastFix = null, paused = false;
+  let watchId = null, lastPos = null, lastFix = null, paused = false, perm = 'unknown';
+  // v3.1 location policy: the browser prompt only ever follows a tap (the ◎ button, "Near me", route start). Automatic callers (List tab, knock GPS)
+  // run only when permission is already granted; otherwise they use the last fix (or nothing). One gentle nudge on the first knock, then never again.
+  function watchPerm() {
+    if (!navigator.permissions || !navigator.permissions.query) return;
+    navigator.permissions.query({ name: 'geolocation' }).then(st => { perm = st.state; st.onchange = () => { perm = st.state; }; }).catch(() => {});
+  }
+  const auto = user => !user && perm !== 'granted';                    // true = an automatic caller that must not trigger the prompt
+  function nudge() {
+    if (perm !== 'prompt' || DF.store.get('geo_nudged', 0)) return; DF.store.set('geo_nudged', 1);
+    setTimeout(() => DF.toast('Turn on location to verify each knock', 'Enable', () => locate(), 8000), 4800);   // after the Undo toast of the knock itself
+  }
   const G = { following: false, watching: false, coarse: false };
 
   const meters = (a, b) => { const k = Math.PI / 180, x = (b[0] - a[0]) * k * Math.cos((a[1] + b[1]) * k / 2), y = (b[1] - a[1]) * k; return Math.hypot(x, y) * 6371000; };
@@ -63,9 +74,10 @@
     if (document.visibilityState === 'hidden') { paused = watchId !== null; watch(false); }
     else if (paused) { paused = false; watch(true); }                   // resume right away when the screen comes back
   }
-  function locateOnce(maxAge) {
+  function locateOnce(maxAge, user) {
     return new Promise(res => {
       if (!navigator.geolocation) return res(null);
+      if (auto(user)) return res(lastFix ? { ll: lastFix.ll, acc: lastFix.acc } : null);
       navigator.geolocation.getCurrentPosition(p => { onFix(p.coords); res({ ll: [p.coords.longitude, p.coords.latitude], acc: p.coords.accuracy }); },
         () => res(null), { enableHighAccuracy: true, maximumAge: maxAge == null ? 30000 : maxAge, timeout: 8000 });
     });
@@ -76,6 +88,7 @@
     return new Promise(res => {
       if (!navigator.geolocation) return res(null);
       let done = false;
+      if (auto(false)) return res(lastFix ? { ll: lastFix.ll, acc: lastFix.acc, fix: 'cached', age_s: Math.round((Date.now() - lastFix.ts) / 1000) } : null);
       const cached = () => lastFix ? { ll: lastFix.ll, acc: lastFix.acc, fix: 'cached', age_s: Math.round((Date.now() - lastFix.ts) / 1000) } : null;
       const t = setTimeout(() => { done = true; res(cached()); }, ms);
       navigator.geolocation.getCurrentPosition(p => {
@@ -86,12 +99,12 @@
   }
   function position() { if (lastPos) return lastPos; const c = DF.map.instance ? DF.map.instance.getCenter() : { lng: 0, lat: 0 }; return [c.lng, c.lat]; }
   function init() {                                                      // called by MapTools once the map exists
-    $('#pill-gps').addEventListener('click', locate);
+    watchPerm(); $('#pill-gps').addEventListener('click', locate);
     DF.map.instance.on('dragstart', e => { if (e.originalEvent && G.following) { G.following = false; paint(); } });   // a manual pan unlocks the camera
     document.addEventListener('visibilitychange', onVisibility);
     DF.bus.on('map:layers', drawMe);                                     // basemap swap re-adds an empty 'me' source: redraw the dot
     paint();
   }
 
-  DF.gps = Object.assign(G, { init, locate, follow, watch, onFix, drawMe, locateOnce, locateFresh, position, last: () => lastFix, DENIED });
+  DF.gps = Object.assign(G, { init, locate, follow, watch, onFix, drawMe, locateOnce, locateFresh, position, nudge, state: () => perm, last: () => lastFix, DENIED });
 })();

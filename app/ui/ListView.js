@@ -57,7 +57,8 @@
     $('#bulk-rep-go').addEventListener('click', bulkReassign);
     $('#bulk-delete').addEventListener('click', bulkDelete);
     $('#list-export').addEventListener('click', exportFiltered);
-    DF.bus.on('tab:changed', t => { if (t === 'list') { fillPickers(); render(); DF.tools.locateOnce().then(f => { if (f) { here = f.ll; render(); } }); } });
+    $('#list-near').addEventListener('click', () => DF.tools.locateOnce(0, true).then(f => { if (f) { here = f.ll; render(); } else DF.toast('Location unavailable: check the browser permission'); }));   // the only place the prompt can appear from the List tab
+    DF.bus.on('tab:changed', t => { if (t === 'list') { fillPickers(); render(); DF.tools.locateOnce().then(f => { if (f) { here = f.ll; render(); } }); } });   // automatic: uses an existing grant / last fix, never prompts
     ['filters:changed', 'pins:changed'].forEach(ev => DF.bus.on(ev, () => { if (DF.currentTab === 'list') render(); }));
   }
 

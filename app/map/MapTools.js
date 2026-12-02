@@ -137,5 +137,5 @@
 
   DF.tools = { init, busy: () => !!(drawing() || wheelAt), pinTap, mapTap, openWheel, closeWheel, createPinAt, geocode, finishLasso, armSkip,
     pointsIn, pip, geoSearch, search, setLockNorth, lockNorth,
-    locateOnce: m => DF.gps.locateOnce(m), locateFresh: ms => DF.gps.locateFresh(ms), position: () => DF.gps.position() };   // GPS aliases kept for shared_web callers
+    locateOnce: (m, user) => DF.gps.locateOnce(m, user), locateFresh: ms => DF.gps.locateFresh(ms), position: () => DF.gps.position() };   // GPS aliases kept for shared_web callers
 })();

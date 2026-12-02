@@ -10,7 +10,10 @@
   const CLUSTER_ICON = ['concat', 'cl-', ['case', ['==', ['get', 'nnew'], ['get', 'point_count']], 'n', 'm'], '-', CLUSTER_LABEL];
   const CLUSTER_RING = { color: '#ffffff', width: 2.5 }, CLUSTER_SIZE = 34, MIXED = '#2c3e50';
   const clusterRadius = () => CLUSTER_SIZE / 2;          // one 34 px badge for every count: roads stay visible when zoomed out
-  const PIN_SIZE = 1;   // v2.3: one crisp 32 px pin at every zoom (images are drawn at that size)
+  const PIN_SIZE = 1;   // full size (zoom 19+); v3.1: the pin shrinks with zoom so neighbouring lots (15-20 m) never pile up (see PIN_SCALE)
+  const PIN_STOPS = [[12, 0.42], [15, 0.46], [16, 0.54], [17, 0.62], [18, 0.86], [19, 1]];   // pin icon scale by map zoom (32 px at 19+, 15 px at 12-15)
+  const zoomScale = base => ['interpolate', ['linear'], ['zoom']].concat(PIN_STOPS.reduce((a, s) => a.concat([s[0], +(base * s[1]).toFixed(2)]), []));
+  const PIN_SCALE = zoomScale(1);
   const CLUSTER = { maxZoom: 11, radius: 24 };   // individual pins from zoom 12 (MapLibre switches cluster tiles at whole zooms; closest to the 12.5 spec), tight 24 px clustering below
   const WHITE = '#ffffff';
   const EMPTY = { type: 'FeatureCollection', features: [] };
@@ -94,15 +97,15 @@
     if (!map.getSource('leads')) {
       map.addSource('leads', { type: 'geojson', data: fc(), cluster: true, clusterRadius: CLUSTER.radius, clusterMaxZoom: CLUSTER.maxZoom, promoteId: 'lead_id',
         clusterProperties: { nnew: ['+', ['case', ['==', ['get', 'status_code'], 'NEW'], 1, 0]] } });
-      const unclustered = ['!', ['has', 'point_count']], edge = n => ({ 'circle-radius': 15.5, 'circle-color': ['get', 'stkc'], 'circle-translate': [n, -n],
+      const unclustered = ['!', ['has', 'point_count']], edge = n => ({ 'circle-radius': zoomScale(15.5), 'circle-color': ['get', 'stkc'], 'circle-translate': [n, -n],
         'circle-stroke-color': WHITE, 'circle-stroke-width': 1.5, 'circle-opacity': 0.95 });
       map.addLayer({ id: 'clusters', type: 'symbol', source: 'leads', filter: ['has', 'point_count'], layout: { 'icon-image': CLUSTER_ICON, 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
       map.addLayer({ id: 'pin-stack2', type: 'circle', source: 'leads', filter: ['all', unclustered, ['>=', ['coalesce', ['get', 'stk'], 0], 3]], paint: edge(6) });
       map.addLayer({ id: 'pin-stack', type: 'circle', source: 'leads', filter: ['all', unclustered, ['has', 'stk']], paint: edge(3) });
-      map.addLayer({ id: 'pin-sel', type: 'circle', source: 'leads', filter: unclustered, paint: { 'circle-radius': 18.5,
+      map.addLayer({ id: 'pin-sel', type: 'circle', source: 'leads', filter: unclustered, paint: { 'circle-radius': zoomScale(18.5),
         'circle-color': '#1d1d1f', 'circle-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0.85, 0] } });
       map.addLayer({ id: 'pins', type: 'symbol', source: 'leads', filter: unclustered, layout: { 'icon-image': ['concat', 'pin-', ['get', 'status_code'], '|', ['get', 'ring']],
-        'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': PIN_SIZE } });
+        'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': PIN_SCALE } });
       map.addSource('lasso', { type: 'geojson', data: EMPTY });
       map.addLayer({ id: 'lasso-fill', type: 'fill', source: 'lasso', paint: { 'fill-color': '#e31b23', 'fill-opacity': 0.12 } });
       map.addLayer({ id: 'lasso-line', type: 'line', source: 'lasso', paint: { 'line-color': '#e31b23', 'line-width': 2.5, 'line-dasharray': [2, 1] } });
@@ -197,7 +200,7 @@
     // v2.4.3: full two-finger rotate + tilt (the N compass snaps back to north-up) · no tile fade + no re-fetch of expired tiles (battery + data)
     map = new maplibregl.Map({ container, style: buildStyle(mode), attributionControl: false, dragRotate: true, pitchWithRotate: true, touchPitch: true, maxPitch: 60,
       fadeDuration: 0, refreshExpiredTiles: false,
-      center: rows.length ? b.getCenter() : [-98.5, 39.8], zoom: rows.length ? 13 : 3, maxZoom: 20 });
+      center: rows.length ? b.getCenter() : [-98.5, 39.8], zoom: rows.length ? 13 : 3, maxZoom: 20, bearing: 0, pitch: 0 });
     map.touchZoomRotate.enableRotation(); map.keyboard.enableRotation();
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
     map.on('style.load', addLayers);
@@ -209,26 +212,50 @@
     map.on('styleimagemissing', e => { if (/^cl-/.test(e.id)) map.addImage(e.id, clusterIcon(e.id), { pixelRatio: 2 }); else if (/^pin-/.test(e.id)) addPin(e.id); });
     let fitted = false;                                                                             // 3.0: the first sync after sign-in brings the doors: frame them once
     const frame = () => { if (fitted || DF.map.moved) return; const rs = DF.sync.all().filter(visible); if (rs.length < 2) return;
-      fitted = true; const bb = new maplibregl.LngLatBounds(); rs.forEach(r => bb.extend([r.lng, r.lat])); map.fitBounds(bb, { padding: 60, maxZoom: 16, duration: 0 }); };
+      fitted = true; const bb = new maplibregl.LngLatBounds(); rs.forEach(r => bb.extend([r.lng, r.lat])); map.fitBounds(bb, { padding: 60, maxZoom: 16, duration: 0, bearing: 0, pitch: 0 }); };
     DF.bus.on('pins:changed', () => { frame(); if (!fitted) map.once('idle', frame); });   // camera moves never need the style, so frame at once (a slow or swapped tile style used to leave the whole-country view)
     map.once('load', () => {
       frame();                                                                                       // never overrides a jump / pan made before tiles finished
       DF.$$('.maplibregl-ctrl-attrib').forEach(el => el.classList.add('maplibregl-compact-show', 'df-attrib'));   // credits badge always shown
     });
-    map.on('click', 'clusters', e => {
-      if (DF.tools.busy()) return;
-      const f = e.features[0];
-      map.getSource('leads').getClusterExpansionZoom(f.properties.cluster_id).then(z => map.easeTo({ center: f.geometry.coordinates, zoom: Math.max(z, CLUSTER.maxZoom + 0.6) }));
+    // v3.1: one click handler that picks the pin / cluster whose CENTRE is nearest the finger (not "whatever is on top"), so overlapping neighbours never steal a tap
+    const HIT_R = 26;
+    function pick(pt) {
+      const fs = map.queryRenderedFeatures([[pt.x - HIT_R, pt.y - HIT_R], [pt.x + HIT_R, pt.y + HIT_R]], { layers: ['pins', 'clusters'] });
+      let best = null, bd = HIT_R + 1;
+      fs.forEach(f => { const q = map.project(f.geometry.coordinates), d = Math.hypot(q.x - pt.x, q.y - pt.y); if (d < bd) { bd = d; best = f; } });
+      return best;
+    }
+    map.on('click', e => {
+      const f = pick(e.point);
+      if (!f) { if (!DF.tools.mapTap(e)) { select([]); DF.bus.emit('map:blank'); } return; }
+      if (f.properties.cluster) {
+        if (DF.tools.busy()) return;
+        map.getSource('leads').getClusterExpansionZoom(f.properties.cluster_id).then(z => map.easeTo({ center: f.geometry.coordinates, zoom: Math.max(z, CLUSTER.maxZoom + 0.6) }));
+        return;
+      }
+      const id = f.properties.lead_id; if (!DF.tools.pinTap(id)) { select([id]); DF.bus.emit('pin:selected', id); }
     });
-    map.on('click', 'pins', e => { const id = e.features[0].properties.lead_id; if (!DF.tools.pinTap(id)) { select([id]); DF.bus.emit('pin:selected', id); } });
-    map.on('click', e => { if (map.queryRenderedFeatures(e.point, { layers: ['pins', 'clusters'] }).length) return; if (!DF.tools.mapTap(e)) { select([]); DF.bus.emit('map:blank'); } });
     ['pins:changed', 'campaign:changed', 'filters:changed', 'roster:changed', 'auth:changed'].forEach(ev => DF.bus.on(ev, refresh));
     DF.bus.on('statuses:changed', () => { DF.ringCss(); if (map && map.getSource('leads')) { dropPins(); refresh(); } });
     DF.bus.on('tab:changed', t => { if (t === 'map' && map) setTimeout(() => map.resize(), 0); });
+    // v3.1: the selected door must stay visible above the card: after the card opens, pan the pin into the strip between the top bar and the card
+    function reveal(id) {
+      const r = DF.sync.get(id), card = DF.$('#card'); if (!r || !map || !card || !selected.has(id) || !card.classList.contains('open')) return;   // only for the door that is still selected
+      const mc = map.getContainer().getBoundingClientRect(), top = card.getBoundingClientRect().top - mc.top, W = mc.width;
+      const q = map.project([r.lng, r.lat]), lo = 50, hi = top - 14;                                  // lo = just under the top bar (centre column is free of the side buttons)
+      const ok = q.x > 36 && q.x < W - 36 && q.y > lo + 12 && q.y < hi && hi - lo > 40;
+      if (ok) return;
+      const ty = lo + (hi - lo) * 0.62; map.panBy([q.x < 36 || q.x > W - 36 ? q.x - W / 2 : 0, q.y - Math.max(ty, lo + 20)], { duration: 320 });
+    }
+    DF.map.reveal = reveal;
+    let revealT = [];
+    DF.bus.on('pin:selected', id => { revealT.forEach(clearTimeout); revealT = [380, 900].map(ms => setTimeout(() => reveal(id), ms)); });   // card slide-in, then again after any card-height change
+    if (window.ResizeObserver) new ResizeObserver(() => map && map.resize()).observe(container instanceof Element ? container : document.getElementById(container));   // banner / keyboard / rotation resize the map box
     DF.map.instance = map;  // CLUSTER settings, cluster images + pin taps are unchanged from v2.1
     renderLegend();
   }
 
   DF.map = { init, setMode, setBasemap, setStatus, setRing, setProps, refresh, select, jumpTo, drawLasso, setRoute, buildStyle, fc, ringOf, visible,
-    CLUSTER, CLUSTER_LABEL, CLUSTER_ICON, CLUSTER_RING, CLUSTER_SIZE, PIN_SIZE, clusterRadius, stacks, mode, ready: false, selected: () => Array.from(selected), instance: null };
+    CLUSTER, CLUSTER_LABEL, CLUSTER_ICON, CLUSTER_RING, CLUSTER_SIZE, PIN_SIZE, PIN_SCALE, zoomScale, clusterRadius, stacks, mode, ready: false, selected: () => Array.from(selected), instance: null };
 })();

@@ -26,6 +26,7 @@
   <script src="core/Brand.js" defer></script>
   <script src="demo/gas_browser.js" defer></script>
   <script src="demo/server.bundle.js" defer></script>
+  <script src="demo/doors.js" defer></script>
   <script src="demo/demo.js" defer></script>
   <script src="core/OfflineSync.js" defer></script>
   <script src="core/Auth.js" defer></script>
@@ -60,7 +61,6 @@
     <div id="ring-legend" class="ring-legend" hidden></div>
     <div id="turf-badge" class="turf-badge" hidden>👆 Draw turf with your finger</div>
     <div id="basemap-menu" class="basemap-menu" role="menu"><button type="button" data-b="esri">Satellite</button><button type="button" data-b="osm">Street</button><button type="button" data-b="google">Google Hybrid</button></div>
-    <div id="install-banner" class="install-banner" hidden><span id="install-text">Install the app</span><button type="button" class="btn primary" id="install-go">Install</button><button type="button" class="x" id="install-x" aria-label="Dismiss install banner">×</button></div>
     <div class="pills left">
       <button type="button" class="pill" id="pill-filter" aria-label="Filters">⚟<b id="filter-badge" class="badge" hidden></b></button>
       <button type="button" class="pill" id="pill-search" aria-label="Search">⌕</button>
@@ -95,7 +95,7 @@
 
   <section id="view-list" class="view" aria-label="List">
     <header class="viewhead"><h1>Doors</h1><p id="list-count" class="muted"></p></header>
-    <div class="filters"><input id="list-search" type="search" placeholder="Search address, name, phone"><button type="button" class="btn" id="list-fu">Follow-ups <b id="fu-count"></b></button><button type="button" class="btn manager-only" id="list-export">Export</button></div>
+    <div class="filters"><input id="list-search" type="search" placeholder="Search address, name, phone"><button type="button" class="btn" id="list-near">📍 Near me</button><button type="button" class="btn" id="list-fu">Follow-ups <b id="fu-count"></b></button><button type="button" class="btn manager-only" id="list-export">Export</button></div>
     <div id="followups" class="followups" hidden></div>
     <div id="list-bulk" class="bulk manager-only" hidden><span id="list-picked"></span><select id="bulk-status" aria-label="Status"></select><button type="button" class="btn" id="bulk-status-go">Set status</button>
       <span id="bulk-rep-wrap"><select id="bulk-rep" aria-label="Rep"></select><button type="button" class="btn" id="bulk-rep-go">Reassign</button></span><button type="button" class="btn danger" id="bulk-delete">Delete</button></div>
@@ -171,6 +171,8 @@
     <p id="app-version" class="muted small app-version"></p>
   </section>
 </main>
+<div id="install-banner" class="install-banner" hidden><span id="install-text">Install the app</span><button type="button" class="btn primary" id="install-go">Install</button><button type="button" class="x" id="install-x" aria-label="Dismiss install banner">×</button></div>
+
 
 <button type="button" id="me-name" class="me" aria-label="Me: settings, export, sign out"></button><!-- outside the views: reachable from every tab -->
 <nav class="tabs">

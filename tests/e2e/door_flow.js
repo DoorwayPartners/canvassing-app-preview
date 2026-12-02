@@ -8,7 +8,7 @@ const H = require('./harness.js');
   await H.signIn(p, 'agent-1', '111111');
   ok(await p.evaluate(() => DF.auth.id === 'agent-1' && DF.sync.all().length === 30), 'Avery Rep signed in with PIN; sees only the 30 doors assigned to them');
   await p.waitForTimeout(800); await t.shot('01b-map-demo-pins.png');
-  const d1 = await p.evaluate(() => DF.sync.all().find(r => r.address === '100 DEMO ST').lead_id);
+  const d1 = await p.evaluate(() => DF.sync.all().find(r => r.luid === 'DEMO000001').lead_id);
   await p.evaluate(id => { DF.map.jumpTo(id); }, d1); await p.waitForTimeout(900);
   await H.pickDoor(p, d1); await p.waitForSelector('#card.open');
   const btns = await p.$$eval('#lead-menu > .dispo[data-code]', b => b.map(x => x.dataset.code));

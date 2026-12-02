@@ -20,4 +20,5 @@ tests/scan_app.js
 tests/test_canvass_api.js
 tests/test_field_api.js
 tests/test_field_api_v122.js
+tests/test_demo_doors.js
 tests/e2e

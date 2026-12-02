@@ -1,10 +1,17 @@
 // Canvassing App 3.0 — PREVIEW ONLY (config DEMO = 'on', API_URL = 'demo'): answers the app's server calls in the browser by running the real server
-// code (demo/server.bundle.js) on demo/gas_browser.js. First run seeds FAKE data only: 4 demo reps, 60 made-up doors near Aurora CO (fake streets,
-// DEMO packs and LUIDs), and some earlier knocks so the leaderboard has rows. Me › Reset preview data starts over. Never calls any real server.
+// code (demo/server.bundle.js) on demo/gas_browser.js. First run seeds FAKE data only: 4 demo reps, 60 doors on public address points near Centennial CO (real rooftops from OpenStreetMap, fake
+// residents, DEMO packs and LUIDs), and some earlier knocks so the leaderboard has rows. Me › Reset preview data starts over. Never calls any real server.
 (function () {
   'use strict';
   const DF = window.DF;
-  if (!DF || DF.cfg.DEMO !== 'on' || !window.CA_GAS || !window.CA_SERVER_FACTORY) return;
+  if (!DF || DF.cfg.DEMO !== 'on' || !window.CA_GAS || !window.CA_SERVER_FACTORY || !window.CA_DEMO_DOORS) return;
+  // Seed version: a phone that already holds an older fake data set (the v3.0 lattice) wipes it once and starts clean.
+  const SEED_V = '2';
+  if (localStorage.getItem('ca_demo_seed') !== SEED_V) {
+    const had = Object.keys(localStorage).some(k => /^(ca_demo_db|df\.(user|session|campaign))/.test(k));
+    localStorage.clear(); localStorage.setItem('ca_demo_seed', SEED_V);
+    if (had) { const done = () => location.reload(), q = indexedDB.deleteDatabase(DF.cfg.DB_NAME); q.onsuccess = q.onerror = q.onblocked = done; return; }
+  }
   const PINS = { owner: '123456', 'manager-1': '333333', 'agent-1': '111111', 'agent-2': '222222' };
   const ROSTER = [
     { id: 'owner', name: 'Demo Owner', role: 'Owner', team: 'Leadership', campaigns: ['*'], color: '#2f80ed' },
@@ -25,15 +32,14 @@
     S.fieldSetup();
     const own = login('owner');
     post({ session: own.session, events: [ev({ type: 'roster', roster: ROSTER.filter(r => r.id !== 'owner').map(r => Object.assign({}, r, { pin: DF.hash(r.id + ':' + PINS[r.id]), pin_digits: 6, pin_set_at: new Date().toISOString(), updated_at: new Date().toISOString() })) })] });
-    const streets = ['DEMO ST', 'SAMPLE AVE', 'EXAMPLE CT', 'PLACEHOLDER WAY', 'TEST LN', 'MOCK DR'], first = ['Alex', 'Jamie', 'Riley', 'Quinn', 'Taylor', 'Jordan', 'Casey', 'Morgan', 'Drew', 'Sky'];
-    const doors = [];
-    for (let i = 0; i < 60; i++) {
-      const row = Math.floor(i / 10), col = i % 10, pack = 'DEMO-PACK-' + (row < 2 ? 1 : row < 4 ? 2 : 3);
-      const address = (100 + col * 4) + ' ' + streets[row];
-      doors.push({ lead_id: leadId(address, '', '80013'), address, city: 'AURORA', state: 'CO', zip: '80013',
-        lat: +(39.6680 + row * 0.0009).toFixed(6), lng: +(-104.7620 + col * 0.0005).toFixed(6), status_code: 'NEW', first_name: first[i % 10], last_name: 'Sample',
-        phone: '303-555-' + String(1000 + i), assigned_rep_email: row < 3 ? 'agent-1' : row < 5 ? 'agent-2' : '', pack_id: pack, luid: 'DEMO' + String(i + 1).padStart(6, '0'), campaign: 'Leads', created_at: new Date(Date.now() - 6 * 864e5).toISOString() });
-    }
+    const first = ['Alex', 'Jamie', 'Riley', 'Quinn', 'Taylor', 'Jordan', 'Casey', 'Morgan', 'Drew', 'Sky'];
+    const doors = [];                                                                       // v3.1: PUBLIC address points on real rooftops (demo/doors.js); names, phones, emails are fake
+    window.CA_DEMO_DOORS.rows.forEach((d, i) => {
+      const pack = 'DEMO-PACK-' + (i < 20 ? 1 : i < 40 ? 2 : 3), address = d[2] + ' ' + d[3], zip = d[4];
+      doors.push({ lead_id: leadId(address, '', zip), address, city: window.CA_DEMO_DOORS.city, state: window.CA_DEMO_DOORS.state, zip,
+        lat: d[0], lng: d[1], status_code: 'NEW', first_name: first[i % 10], last_name: 'Sample',
+        phone: '303-555-' + String(1000 + i), assigned_rep_email: i < 30 ? 'agent-1' : i < 50 ? 'agent-2' : '', pack_id: pack, luid: 'DEMO' + String(i + 1).padStart(6, '0'), campaign: 'Leads', created_at: new Date(Date.now() - 6 * 864e5).toISOString() });
+    });
     post({ session: own.session, events: doors.map(d => ev({ type: 'upsert', lead_id: d.lead_id, campaign: 'Leads', patch: d, source: 'csv' })) });
     // earlier knocks: Blake today + earlier this week, Avery yesterday-ish, so Today and This week differ
     const now = Date.now(), week = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); })(), at = ms => new Date(Math.min(day - 6e4, Math.max(week + 36e5, now - ms))).toISOString();   // earlier this week (before today when possible)

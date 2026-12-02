@@ -3,7 +3,7 @@
 # Re-publishes that tag's exact files as a NEW commit on main (history is kept; CI + Pages run as usual, ~2 min).
 set -euo pipefail
 REPO="${PREVIEW_REPO:-DoorwayPartners/canvassing-app-preview}"; OWNER="${REPO%%/*}"; NAME="${REPO##*/}"
-URL="https://$(echo "$OWNER" | tr A-Z a-z).github.io/$NAME/"
+URL=$(gh api "repos/$REPO/pages" --jq .html_url 2>/dev/null || echo "https://github.com/$REPO (Pages URL: gh api repos/$REPO/pages --jq .html_url)")
 [[ -z "${1:-}" ]] && { echo 'usage: bash tools/rollback.sh --list | <tag>'; exit 2; }
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 git clone -q "https://github.com/$REPO.git" "$TMP/pub"

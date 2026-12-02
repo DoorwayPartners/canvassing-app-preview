@@ -28,10 +28,13 @@ tests() {
   run api        node tests/test_canvass_api.js
   run api_core   node tests/test_field_api.js
   run api_v122   node tests/test_field_api_v122.js
+  run demo_doors node tests/test_demo_doors.js
   run e2e_door   node tests/e2e/door_flow.js
   run e2e_csv    node tests/e2e/csv_export.js
   run e2e_board  node tests/e2e/leaderboard.js
   run e2e_brand  node tests/e2e/branding.js
+  run e2e_map0   node tests/e2e/map_p0.js
+  run e2e_map0b  node tests/e2e/map_p0b.js
   for i in "${!pids[@]}"; do
     if wait "${pids[$i]}"; then echo "  PASS ${names[$i]}  $(tail -1 "test-logs/${names[$i]}.log")"; else rc=1; echo "  FAIL ${names[$i]}  (test-logs/${names[$i]}.log)"; grep -E '✗' "test-logs/${names[$i]}.log" | head -8 || tail -5 "test-logs/${names[$i]}.log"; fi
   done

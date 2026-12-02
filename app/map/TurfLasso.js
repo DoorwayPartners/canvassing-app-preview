@@ -55,7 +55,13 @@
       if (!on || !path) return;
       const px = untwist(simplify(path, 3)); path = null;
       if (px.length < 3) { draw([]); return; }                        // a tap, not a lasso: keep drawing mode on
-      DF.tools.armSkip(); stop(); open(px.map(q => m.unproject(q).toArray()));
+      // v3.1 guard: a thin / tiny stroke (a swipe, not a loop) or a loop with no doors inside never opens an empty "all zeros" sheet; drawing mode stays on
+      const xs = px.map(q => q[0]), ys = px.map(q => q[1]), w = Math.max.apply(null, xs) - Math.min.apply(null, xs), h = Math.max.apply(null, ys) - Math.min.apply(null, ys);
+      const area = Math.abs(px.reduce((a, q, i) => { const n = px[(i + 1) % px.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
+      if (Math.min(w, h) < 28 || area < 900) { draw([]); DF.toast('Draw a loop around the doors you want'); return; }
+      const poly = px.map(q => m.unproject(q).toArray());
+      if (!DF.tools.pointsIn(poly).length) { draw([]); DF.toast('No doors inside that loop: draw around the pins'); return; }
+      DF.tools.armSkip(); stop(); open(poly);
     };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   }

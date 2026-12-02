@@ -1,7 +1,7 @@
 // Canvassing App 3.2 — MapLayers: the Layers sheet (#basemap-menu): Hybrid / Satellite / Street (+ Google Hybrid opt-in) and 5 overlay toggles saved per phone:
 // House numbers, Building outlines, State & county lines (OpenFreeMap vector boundaries), Pack outlines (teal hull + buffer + P-labels, like the old pack maps)
 // and Competitor fiber (canvas-hatched area; the preview draws a DEMO area). Also the fast zoom-out fix: neutral background under the imagery (never a
-// black / white void) and a 120 ms raster cross-fade. Overlays sit under the pins and are re-added after every basemap swap ('map:layers').
+// black / white void). Raster fade is 0 ms so tile loads do not keep the GPU compositing. Overlays sit under the pins and are re-added after every basemap swap ('map:layers').
 (function () {
   'use strict';
   const DF = window.DF, G = window.CA_MAPGEO;
@@ -64,9 +64,9 @@
   function overlays() {
     const m = M(); if (!m || !m.getStyle()) return;
     const st = m.getStyle(), imagery = !!st.sources.imagery, t = DF.cfg.TILES, v = vecSource(m);
-    // zoom-out fix: neutral ground under the imagery + a short cross-fade, so a fast zoom-out never shows a black / white void while tiles arrive
+    // zoom-out fix: neutral ground under the imagery, so a fast zoom-out never shows a black / white void while tiles arrive (no raster cross-fade: it costs GPU time on every tile)
     if (imagery && !m.getLayer('ov-bg')) m.addLayer({ id: 'ov-bg', type: 'background', paint: { 'background-color': BG } }, 'imagery');
-    st.layers.filter(l => l.type === 'raster').forEach(l => m.setPaintProperty(l.id, 'raster-fade-duration', 120));
+    st.layers.filter(l => l.type === 'raster').forEach(l => m.setPaintProperty(l.id, 'raster-fade-duration', 0));
     if (!m.getSource('ov-packs')) m.addSource('ov-packs', { type: 'geojson', data: packs });
     if (!m.getSource('ov-comp')) m.addSource('ov-comp', { type: 'geojson', data: comp });
     images(m);
@@ -95,7 +95,7 @@
   function apply() {
     const m = M(); if (!m || !m.getStyle()) return;
     Object.keys(GROUPS).forEach(k => ids(k).forEach(id => { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', L[k] ? 'visible' : 'none'); }));
-    DF.$$('#basemap-menu [data-layer]').forEach(c => { c.checked = !!L[c.dataset.layer]; });
+    DF.$$('[data-layer]').forEach(c => { c.checked = !!L[c.dataset.layer]; });
   }
   function set(k, on) { if (!(k in DEF)) return; L[k] = !!on; DF.store.set('layers', L); apply(); DF.bus.emit('layers:changed', Object.assign({}, L)); }
 
@@ -103,14 +103,14 @@
   const NAME = { hybrid: 'Hybrid', satellite: 'Satellite', street: 'Street', google: 'Google' };
   function current() { const b = DF.map.base, m = DF.map.mode; return b === 'google' ? 'google' : b === 'osm' || m === 'street' ? 'street' : m === 'satellite' ? 'satellite' : 'hybrid'; }
   function paint() {
-    const c = current(), pill = DF.$('#pill-layers'); if (pill) pill.textContent = NAME[c] + ' ▾';
+    const c = current(), pill = DF.$('#pill-layers'); if (pill) pill.setAttribute('aria-label', 'Map type: ' + (NAME[c] || c));
     DF.$$('#basemap-menu [data-base]').forEach(b => b.classList.toggle('on', b.dataset.base === c));
   }
   function satellite() { DF.map.base = 'esri'; DF.store.set('basemap', 'esri'); DF.map.setMode('satellite'); }
   function init() {
     DF.$$('#basemap-menu [data-base="satellite"]').forEach(b => b.addEventListener('click', () => { DF.$('#basemap-menu').classList.remove('open'); satellite(); }));
-    DF.$$('#basemap-menu [data-layer]').forEach(c => c.addEventListener('change', () => set(c.dataset.layer, c.checked)));
-    DF.$$('#basemap-menu .ls-toggles').forEach(el => el.addEventListener('click', e => e.stopPropagation()));
+    DF.$$('[data-layer]').forEach(c => c.addEventListener('change', () => set(c.dataset.layer, c.checked)));
+    DF.$$('.ls-toggles').forEach(el => el.addEventListener('click', e => e.stopPropagation()));
     apply(); paint();
   }
   DF.bus.on('map:layers', () => { try { overlays(); } catch (e) { console.error('[layers]', e); } });

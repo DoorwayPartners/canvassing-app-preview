@@ -13,7 +13,7 @@
     ['NI', 'Not Interested', 'NI', '#e53935', '✕', 1, 1, 1],
     ['CELL', 'Cell Phone', 'Cell', '#ab47bc', '📱', 1, 1, 0],
     ['APPT', 'Appointment Set', 'APPT', '#00a3a3', '◷', 1, 1, 1], ['APPT_MISS', 'Appointment Missed', 'Missed', '#b45309', '⚠', 1, 0, 0],
-    ['NQ', 'Not Qualified', 'NQ', '#6b7280', '⊘', 1, 1, 1],
+    ['NQ', 'Not Qualified', 'NQ', '#6b7280', '⚠', 1, 1, 1],
     ['CST', 'Customer', 'Cust', '#2350d8', '✓', 1, 0, 0],
     ['NREL', 'New Release', 'New Rel', '#26a69a', '⚑', 1, 0, 0], ['CCI', 'CCI', 'CCI', '#2d9cdb', 'C', 1, 0, 0],
     ['PVL', 'Possible Vacant Lot', 'PVL', '#a68a64', '▢', 1, 0, 0], ['EREL', 'Earlier Release', 'Early Rel', '#78909c', '⌛', 1, 0, 0],

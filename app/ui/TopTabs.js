@@ -4,8 +4,8 @@
   const DF = window.DF;
   const html = '<button type="button" data-top="map">Map</button><button type="button" data-top="list">List</button>';
   function init() {
-    const hosts = [DF.$('#view-map .topbar'), DF.$('#view-list .viewhead')].filter(Boolean);
-    hosts.forEach((h, i) => { const s = document.createElement('div'); s.className = 'seg top-seg ' + (i ? 'in-list' : 'in-map'); s.setAttribute('role', 'tablist'); s.setAttribute('aria-label', 'Map or List'); s.innerHTML = html; h.appendChild(s); });
+    const hosts = [DF.$('#view-list .viewhead')].filter(Boolean);   // map chrome stays clear: Map / List already live in the bottom nav
+    hosts.forEach(h => { const s = document.createElement('div'); s.className = 'seg top-seg in-list'; s.setAttribute('role', 'tablist'); s.setAttribute('aria-label', 'Map or List'); s.innerHTML = html; h.appendChild(s); });
     DF.$$('.top-seg button').forEach(b => b.addEventListener('click', () => DF.showTab(b.dataset.top)));
     DF.bus.on('tab:changed', paint); paint(DF.currentTab || 'map');
   }

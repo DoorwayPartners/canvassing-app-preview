@@ -17,12 +17,17 @@
     '◷': { name: 'Calendar', d: 'M4.5 6h15v14h-15z M4.5 10h15 M8.5 3.5v4 M15.5 3.5v4' },
     '☺': { name: 'Smiley', d: 'M12 3.5a8.5 8.5 0 1 0 .01 0 M8.5 14a4 4 0 0 0 7 0 M9 9.5v.6 M15 9.5v.6' },
     '⚠': { name: 'Warning', d: 'M12 3.5l9 16h-18z M12 10v4.5 M12 17.2v.3' },
-    '⌛': { name: 'Hourglass', d: 'M7 3.5h10 M7 20.5h10 M8 3.5c0 4 8 5 8 8.5s-8 4.5-8 8.5 M16 3.5c0 4-8 5-8 8.5s8 4.5 8 8.5' }
+    '⌛': { name: 'Hourglass', d: 'M7 3.5h10 M7 20.5h10 M8 3.5c0 4 8 5 8 8.5s-8 4.5-8 8.5 M16 3.5c0 4-8 5-8 8.5s8 4.5 8 8.5' },
+    '📱': { name: 'Mobile phone', d: 'M8.5 3.5h7a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19V5a1.5 1.5 0 0 1 1.5-1.5z M10.5 18h3' },
+    '⚑': { name: 'Flag', d: 'M6.5 20.5v-16 M6.5 5h11l-2.3 3.6 2.3 3.6h-11' },
+    '⊘': { name: 'Not allowed', d: 'M12 3.5a8.5 8.5 0 1 0 .01 0 M6 6l12 12' }
   };
   const SWATCHES = ['#58C322', '#1e8e3e', '#7cc4f5', '#3a8fe0', '#1c4f9c', '#2350d8', '#00a3a3', '#ff5fa2', '#9b51e0', '#f2b705', '#f2994a', '#e53935', '#a68a64', '#1d1d1f'];
   const PIN = 32, RING = 2, DISC = 25, HAIR = 1, GLYPH = 15, PAD = 6, BOX = PIN + PAD * 2;   // css px; drawn at 2x (v2.3: 25 disc + 2 ring + 1 hairline)
   const paths = {};
   const path = ch => paths[ch] || (paths[ch] = new Path2D(ICONS[ch].d));
+  const sprites = {}, urls = {};   // Field battery saver: draw each status+ring sprite once, reuse the ImageData / data URL
+  const spriteKey = (s, ring) => [s.icon, s.color, s.ring ? 1 : 0, ring].join('|');
 
   function glyph(x, ch, c, color) {
     if (ICONS[ch]) {
@@ -47,9 +52,13 @@
     else { x.fillStyle = s.color; x.fill(); glyph(x, s.icon, c, '#ffffff'); }
     return cv;
   }
-  const pinImage = (s, ring) => pinCanvas(s, ring).getContext('2d').getImageData(0, 0, BOX * 2, BOX * 2);
-  const urls = {};
-  const pinUrl = (s, ring) => { const k = [s.icon, s.color, s.ring ? 1 : 0, ring].join('|'); return urls[k] || (urls[k] = pinCanvas(s, ring).toDataURL()); };
+  const pinImage = (s, ring) => { const k = spriteKey(s, ring); return sprites[k] || (sprites[k] = pinCanvas(s, ring).getContext('2d').getImageData(0, 0, BOX * 2, BOX * 2)); };
+  const pinUrl = (s, ring) => {
+    const k = spriteKey(s, ring); if (urls[k]) return urls[k];
+    const cv = document.createElement('canvas'); cv.width = cv.height = BOX * 2;
+    cv.getContext('2d').putImageData(pinImage(s, ring), 0, 0);
+    return (urls[k] = cv.toDataURL());
+  };
 
   // ---- Admin › Status Pin Inventory: visual editor (2 taps: tap a pin, tap an icon or colour → saved) ----
   let code = null;
@@ -60,11 +69,11 @@
     el.hidden = !code || !DF.sync.BY_CODE[code]; if (el.hidden) return;
     const s = draft();
     DF.$('#ps-title').textContent = s.label;
-    DF.$('#ps-preview').src = DF.pins.pinUrl(s, '#ffffff');
-    DF.$('#ps-preview-rep').src = DF.pins.pinUrl(s, DF.auth.color || '#e31b23');
+    DF.$('#ps-preview').src = pinUrl(s, '#ffffff');
+    DF.$('#ps-preview-rep').src = pinUrl(s, DF.auth.color || '#e31b23');
     DF.$$('#ps-icons button').forEach(b => b.classList.toggle('on', b.dataset.icon === s.icon));
     DF.$$('#ps-swatches button').forEach(b => b.classList.toggle('on', b.dataset.color.toLowerCase() === String(s.color).toLowerCase()));
-    const pv = row() && DF.$('.pin-pv img', row()); if (pv) pv.src = DF.pins.pinUrl(s, '#ffffff');
+    const pv = row() && DF.$('.pin-pv img', row()); if (pv) pv.src = pinUrl(s, '#ffffff');
   }
   function open(c) { code = c; paint(); const el = DF.$('#pin-studio'); if (el && !el.hidden && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
   async function pick(field, value) {

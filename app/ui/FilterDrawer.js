@@ -35,7 +35,7 @@
     return inDate(r);
   }
   const active = () => (!F.mine || !F.others ? 1 : 0) + (F.statuses ? 1 : 0) + (F.range !== 'all' ? 1 : 0) + (F.users ? 1 : 0) + (F.pack ? 1 : 0);
-  function changed() { $('#filter-badge').textContent = active() || ''; $('#filter-badge').hidden = !active(); DF.bus.emit('filters:changed', F); }
+  function changed() { const n = active(); $('#filter-badge').textContent = n || ''; $('#filter-badge').hidden = !n; $('#pill-filter').classList.toggle('on', !!n); DF.bus.emit('filters:changed', F); }
 
   function users() {
     const keys = new Map();

@@ -43,7 +43,7 @@ const FIX = process.env.CA_GEO_FIX || path.join(__dirname, '..', 'fixtures', 'ge
   const flagged = await p.evaluate(() => DF.sync.all().filter(r => ['accepted_check', 'mismatch_review', 'corrected'].includes(r.geo_status)).map(r => ({ id: r.lead_id, st: r.geo_status })));
   ok(flagged.length === 8, '8 imported doors are flagged on the map', flagged.length);
   const mis = flagged.find(f => f.st === 'mismatch_review');
-  await p.evaluate(id => DF.map.jumpTo(id), mis.id); await p.waitForSelector('#card.open'); await H.quiet(p);
+  await p.evaluate(id => DF.map.jumpTo(id), mis.id); await p.waitForSelector('#card.open'); await H.expandCard(p); await H.quiet(p);
   const layer = await p.evaluate(() => { const m = DF.map.instance; return { has: !!m.getLayer('pin-geo-flag'), src: !!m.getSource('geo-flags'), n: m.queryRenderedFeatures({ layers: ['pin-geo-flag'] }).length, kinds: Array.from(new Set(m.queryRenderedFeatures({ layers: ['pin-geo-flag'] }).map(f => f.properties.kind))) }; });
   ok(layer.has && layer.src && layer.n >= 1, 'mismatch badge layer is on the map and drawing (' + layer.n + ' badges in view)', layer);
   const note = await p.textContent('#geo-note'); ok(/Pin is \d+ m from this address/.test(note) && await p.isVisible('#geo-move'), 'door card: "Pin is N m from this address" + Move pin (manager)', note);
@@ -57,6 +57,7 @@ const FIX = process.env.CA_GEO_FIX || path.join(__dirname, '..', 'fixtures', 'ge
   const mv = await p.evaluate(id => { const r = DF.sync.get(id), e = DF.sync.events(id).filter(x => x.type === 'move_pin'); return { lat: r.lat, lng: r.lng, st: r.geo_status, src: r.lat_src, ev: e.length, last: e[e.length - 1] }; }, mis.id);
   ok(mv.ev === 1 && mv.st === 'moved' && mv.src === before.src && mv.last.moved_m > 8 && mv.last.from.lat === before.lat && mv.last.to.lat === mv.lat && mv.last.how === 'map' && mv.last.rep, 'Move pin: door moved, status "moved", original CSV point kept, audit event has from / to / metres / who', mv);
   ok(await p.evaluate(() => /Pin moved \d+ m/.test(DF.$('#toast-msg').textContent) && !DF.$('#toast-action').hidden), 'toast offers Undo');
+  await H.expandCard(p);
   await p.click('#card-details'); await p.waitForSelector('#details.open'); await p.click('.dtab[data-dtab="history"]');
   const hist = await p.textContent('#details-body'); ok(/Pin moved \d+ m \(by hand\)/.test(hist), 'Notes & History shows the move', hist.slice(0, 200)); await p.evaluate(() => DF.closeModal('details'));
   await H.flush(p);
@@ -66,7 +67,7 @@ const FIX = process.env.CA_GEO_FIX || path.join(__dirname, '..', 'fixtures', 'ge
   ok(un.lat === before.lat && un.st === 'mismatch_review' && un.n >= 2 && un.how === 'undo', 'Undo puts the pin and its status back and is logged too', un);
   // snap to the address point
   const off = flagged.find(f => f.st === 'accepted_check');
-  await p.evaluate(id => { DF.map.jumpTo(id); }, off.id); await p.waitForSelector('#card.open'); await p.click('#geo-move'); await p.waitForSelector('#geo-move-ui:not([hidden])');
+  await p.evaluate(id => { DF.map.jumpTo(id); }, off.id); await p.waitForSelector('#card.open'); await H.expandCard(p); await p.click('#geo-move'); await p.waitForSelector('#geo-move-ui:not([hidden])');
   await p.click('#geo-move-ref'); await H.quiet(p);
   const snap = await p.evaluate(id => { const r = DF.sync.get(id), e = DF.sync.events(id).filter(x => x.type === 'move_pin').pop(); return { lat: r.lat, lng: r.lng, ref: r.geo_ref, how: e.how }; }, off.id);
   ok(snap.how === 'address' && snap.ref === snap.lat + ',' + snap.lng, 'Use address point: pin snaps to the reference point', snap);

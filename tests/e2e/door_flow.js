@@ -12,7 +12,9 @@ const H = require('./harness.js');
   await p.evaluate(id => { DF.map.jumpTo(id); }, d1); await H.quiet(p);
   await H.pickDoor(p, d1); await p.waitForSelector('#card.open');
   const btns = await p.$$eval('#lead-menu .top5 > .dispo[data-code]', b => b.map(x => x.dataset.code));
-  ok(btns.join() === 'NH,NI,GB,APPT,SOLD' && await p.isVisible('#more-btn'), '5 big colour buttons (Not Home, Not Interested, Go Back, Appointment Set, Fiber Slap!) + More outcomes on the door card', btns);
+  ok(btns.join() === 'NH,NI,GB,APPT,SOLD', '5 big colour buttons (Not Home, Not Interested, Go Back, Appointment Set, Fiber Slap!) on the peek card', btns);
+  await H.expandCard(p); await H.raf2(p);
+  ok(await p.isVisible('#more-btn'), 'Show more reveals More outcomes on the expanded card');
   ok(await p.evaluate(() => { const r = DF.$('#lead-menu [data-code="NH"]').getBoundingClientRect(); return r.height >= 56 && r.width >= 100; }), 'buttons are thumb-size (≥ 56 px tall)');
   await t.shot('02-door-card.png');
   // 1 tap → NH1 + auto-advance

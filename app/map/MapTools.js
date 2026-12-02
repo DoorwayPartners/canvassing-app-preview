@@ -84,11 +84,14 @@
   // ---- Lock north: no rotate / tilt gestures, map stays north-up and flat (saved per phone) ----
   function setLockNorth(on) {
     const m = DF.map.instance; DF.store.set('lock_north', !!on); if (!m) return !!on;
-    ['dragRotate', 'touchPitch'].forEach(h => m[h] && m[h][on ? 'disable' : 'enable']());
+    if (m.dragRotate) m.dragRotate[on ? 'disable' : 'enable']();
+    if (m.touchPitch) m.touchPitch.disable();                            // rotation is pitch-free: the map stays flat
     if (m.touchZoomRotate) m.touchZoomRotate[on ? 'disableRotation' : 'enableRotation']();
     if (m.keyboard) m.keyboard[on ? 'disableRotation' : 'enableRotation']();
     if (on) m.easeTo({ bearing: 0, pitch: 0, duration: 250 });
     document.body.classList.toggle('lock-north', !!on);
+    const box = $('#set-lock'); if (box) box.checked = !!on;
+    const me = $('#me-lock'); if (me) me.checked = !!on;
     return !!on;
   }
   const lockNorth = () => !!DF.store.get('lock_north', DF.cfg.FEATURES.lockNorth);

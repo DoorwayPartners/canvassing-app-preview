@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // e2e · map P0 fixes, part B (own browser, location permission NOT granted, install prompt allowed):
 // the browser location prompt never comes from sign-in, the List tab or a knock (one gentle nudge after the first knock; the ◎ button asks);
-// the install bar sits below the map and never covers the legend or the map controls.
+// the install bar sits below the map (it shrinks the map) and never covers the map, the card, or the map controls.
 const H = require('./harness.js');
 (async () => {
   const t = await H.start('map P0 part B: location + install', { noGeo: true, install: true, countGeo: true, permState: 'prompt' }), p = t.page, ok = t.ok;
@@ -16,9 +16,9 @@ const H = require('./harness.js');
   await p.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => {}; e.userChoice = Promise.resolve({ outcome: 'dismissed' }); window.dispatchEvent(e); });
   await p.waitForSelector('#install-banner:not([hidden])'); await H.idle(p); await H.raf2(p);
   const g = await p.evaluate(() => { const R = s => { const e = DF.$(s); if (!e) return null; const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, l: b.left, r: b.right, vis: getComputedStyle(e).display !== 'none' && !e.hidden }; };
-    return { map: R('#map'), ban: R('#install-banner'), leg: R('#ring-legend'), gps: R('#pill-gps'), tabs: R('.tabs'), mapH: DF.map.instance.getContainer().clientHeight, canvasH: DF.map.instance.getCanvas().clientHeight }; });
+    return { map: R('#map'), ban: R('#install-banner'), gps: R('#pill-gps'), tabs: R('.tabs'), mapH: DF.map.instance.getContainer().clientHeight, canvasH: DF.map.instance.getCanvas().clientHeight }; });
   ok(g.ban.vis && g.ban.t >= g.map.b - 1 && g.ban.b <= g.tabs.t + 1, 'install bar sits between the map and the tab bar (map bottom ' + Math.round(g.map.b) + ' ≤ bar top ' + Math.round(g.ban.t) + ')', g);
-  ok(g.leg && g.leg.vis && g.leg.b <= g.ban.t && g.gps.b <= g.ban.t, 'rep legend stays visible and clear of the install bar; ◎ button not covered', g);
+  ok(g.gps.vis && g.gps.b <= g.ban.t, '◎ button stays clear of the install bar', g);
   ok(Math.abs(g.canvasH - g.mapH) <= 1, 'the map canvas resized with its box (no stretched / cropped tiles)', g);
   await t.shot('v2-03-install-bar-below-map.png');
   await p.click('#install-x'); await H.until(p, () => DF.$('#install-banner').hidden); await H.idle(p);

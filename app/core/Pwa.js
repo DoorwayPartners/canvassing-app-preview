@@ -4,7 +4,7 @@
   'use strict';
   const DF = window.DF;
   const $ = s => DF.$(s);
-  let deferred = null, reloading = false, reg = null;
+  let deferred = null, reloading = false, reg = null, updateIv = 0;
   const ua = () => navigator.userAgent || '';
   const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   const ios = () => /iPhone|iPad|iPod/.test(ua()) && /Safari/.test(ua()) && !/CriOS|FxiOS|EdgiOS/.test(ua());
@@ -70,8 +70,12 @@
     if (!reg || !navigator.serviceWorker) return;
     const had = !!navigator.serviceWorker.controller;                    // first install is not an "update"
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloading) checkVersion().then(v => { if (!v) updateReady(''); }); });
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
-    setInterval(() => reg.update().catch(() => {}), 30 * 60000);
+    const armUpdate = () => { clearInterval(updateIv); updateIv = setInterval(() => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); }, 30 * 60000); };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') { reg.update().catch(() => {}); armUpdate(); }
+      else { clearInterval(updateIv); updateIv = 0; }
+    });
+    armUpdate();
   }
 
   function init() {

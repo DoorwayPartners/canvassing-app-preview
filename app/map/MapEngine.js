@@ -10,11 +10,13 @@
   const CLUSTER_ICON = ['concat', 'cl-', ['case', ['==', ['get', 'nnew'], ['get', 'point_count']], 'n', 'm'], '-', CLUSTER_LABEL];
   const CLUSTER_RING = { color: '#ffffff', width: 2.5 }, CLUSTER_SIZE = 34, MIXED = '#2c3e50';
   const clusterRadius = () => CLUSTER_SIZE / 2;          // one 34 px badge for every count: roads stay visible when zoomed out
-  const PIN_SIZE = 1;   // full size (zoom 19+); v3.1: the pin shrinks with zoom so neighbouring lots (15-20 m) never pile up (see PIN_SCALE)
-  const PIN_STOPS = [[12, 0.42], [15, 0.46], [16, 0.54], [17, 0.62], [18, 0.86], [19, 1]];   // pin icon scale by map zoom (32 px at 19+, 15 px at 12-15)
+  const PIN_SIZE = 1;   // icon-size multiplier; PinStudio disc stays 25+2+1 (31 CSS px at scale 1)
+  // v3.1.0 stops through z15. z16–19 raised so that at the zoom where a demo house is ~10% of the screen
+  // (SalesRabbit close-zoom frames t30–t33: pin 70 px / house 70 px on a 720 px frame) the pin/house ratio is ~1.00.
+  const PIN_STOPS = [[12, 0.42], [15, 0.46], [16, 0.80], [17, 1.36], [18, 1.36], [19, 1.36]];
   const zoomScale = base => ['interpolate', ['linear'], ['zoom']].concat(PIN_STOPS.reduce((a, s) => a.concat([s[0], +(base * s[1]).toFixed(2)]), []));
   const PIN_SCALE = zoomScale(1);
-  const CLUSTER = { maxZoom: 11, radius: 40 };   // individual pins from zoom 12; v3.2: 40 px radius so national / state clusters never stack (red count badges: map/MapClusters.js)
+  const CLUSTER = { maxZoom: 15, radius: 40 };   // v3.3: overlapping doors merge into red count clusters at z15 and below (collision radius 40 px); individual circles from z16, when they no longer pile up
   const WHITE = '#ffffff';
   const EMPTY = { type: 'FeatureCollection', features: [] };
 
@@ -60,7 +62,7 @@
       x.lineWidth = CLUSTER_RING.width; x.strokeStyle = CLUSTER_RING.color; x.stroke(); text(x, label, c, WHITE, label.length > 3 ? 11 : label.length > 2 ? 12 : 14); });
   }
   const stopIcon = n => canvas(26, (x, c) => { x.beginPath(); x.arc(c, c, 11, 0, Math.PI * 2); x.fillStyle = '#1d1d1f'; x.fill(); x.lineWidth = 2; x.strokeStyle = WHITE; x.stroke(); text(x, String(n), c, WHITE, 11); });
-  // Pin images are made on demand per status + ring colour: 'pin-NEW|#ffffff'
+  // Pin images: PinStudio sprite cache, added to the style atlas once (styleimagemissing). No per-frame redraw, no idle pin animation.
   function addPin(id) {
     const [code, ring] = id.slice(4).split('|'), s = DF.sync.BY_CODE[code] || DF.sync.BY_CODE.NEW;
     if (!map.hasImage(id)) map.addImage(id, DF.pins.pinImage(s, ring || WHITE), { pixelRatio: 2 });
@@ -98,16 +100,15 @@
     if (!map.getSource('leads')) {
       map.addSource('leads', { type: 'geojson', data: fc(), cluster: true, clusterRadius: CLUSTER.radius, clusterMaxZoom: CLUSTER.maxZoom, promoteId: 'lead_id',
         clusterProperties: { nnew: ['+', ['case', ['==', ['get', 'status_code'], 'NEW'], 1, 0]] } });
-      const unclustered = ['!', ['has', 'point_count']], up = n => ['interpolate', ['linear'], ['zoom']].concat(PIN_STOPS.reduce((a, q) => a.concat([q[0], ['literal', [n, +(-n - (DF.pindrop ? DF.pindrop.HEAD_DY : 32) * q[1]).toFixed(1)]]]), [])),   // v3.2: stacked edges sit behind the teardrop HEAD, not at its tip
-        edge = n => ({ 'circle-radius': zoomScale(15.5), 'circle-color': ['get', 'stkc'], 'circle-translate': up(n),
+      const unclustered = ['!', ['has', 'point_count']], edge = n => ({ 'circle-radius': zoomScale(15.5), 'circle-color': ['get', 'stkc'], 'circle-translate': [n, -n],
         'circle-stroke-color': WHITE, 'circle-stroke-width': 1.5, 'circle-opacity': 0.95 });
       map.addLayer({ id: 'clusters', type: 'symbol', source: 'leads', filter: ['has', 'point_count'], layout: { 'icon-image': CLUSTER_ICON, 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
       map.addLayer({ id: 'pin-stack2', type: 'circle', source: 'leads', filter: ['all', unclustered, ['>=', ['coalesce', ['get', 'stk'], 0], 3]], paint: edge(6) });
       map.addLayer({ id: 'pin-stack', type: 'circle', source: 'leads', filter: ['all', unclustered, ['has', 'stk']], paint: edge(3) });
-      map.addLayer({ id: 'pin-sel', type: 'circle', source: 'leads', filter: unclustered, paint: { 'circle-radius': zoomScale(10),
-        'circle-color': '#e31b23', 'circle-stroke-color': WHITE, 'circle-stroke-width': 2, 'circle-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0.9, 0], 'circle-stroke-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 1, 0] } });   // v3.2: red target dot on the exact rooftop point, under the tip
+      map.addLayer({ id: 'pin-sel', type: 'circle', source: 'leads', filter: unclustered, paint: { 'circle-radius': zoomScale(18.5),
+        'circle-color': '#1d1d1f', 'circle-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0.85, 0] } });   // v3.1: dark halo just outside the circle; centre is the house
       map.addLayer({ id: 'pins', type: 'symbol', source: 'leads', filter: unclustered, layout: { 'icon-image': ['concat', 'pin-', ['get', 'status_code'], '|', ['get', 'ring']],
-        'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': PIN_SCALE, 'icon-anchor': 'bottom' } });   // v3.2: teardrop pins, the tip is the rooftop (PinDrop.js)
+        'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': PIN_SCALE, 'icon-anchor': 'center' } });   // v3.1 circles, centre-anchored
       map.addSource('lasso', { type: 'geojson', data: EMPTY });
       map.addLayer({ id: 'lasso-fill', type: 'fill', source: 'lasso', paint: { 'fill-color': '#e31b23', 'fill-opacity': 0.12 } });
       map.addLayer({ id: 'lasso-line', type: 'line', source: 'lasso', paint: { 'line-color': '#e31b23', 'line-width': 2.5, 'line-dasharray': [2, 1] } });
@@ -186,7 +187,7 @@
   // ---- 1-tap basemap switcher (Esri ▾): Esri Satellite (default: imagery + road / place labels) | Street (OSM) | Google Hybrid (rep opt-in) ----
   const LABEL = { hybrid: 'Hybrid', street: 'Street', satellite: 'Satellite' };
   const choice = m => base() === 'osm' || m === 'street' ? 'osm' : base();
-  const label = m => { const b = DF.$('#pill-layers'); if (b) b.textContent = (choice(m) === 'osm' ? 'Street' : choice(m) === 'esri' ? 'Esri' : LABEL[m]) + ' ▾';
+  const label = m => { const b = DF.$('#pill-layers'); if (b) b.setAttribute('aria-label', 'Map type: ' + (choice(m) === 'osm' ? 'Street' : choice(m) === 'esri' ? 'Esri' : (LABEL[m] || m)));
     DF.$$('#basemap-menu button').forEach(x => x.classList.toggle('on', x.dataset.b === choice(m))); };
   function setBasemap(k) { if (!NEXT[k]) return; DF.map.base = k; DF.store.set('basemap', k); swaps = 0; setMode(k === 'osm' ? 'street' : 'hybrid'); }
   function setMode(m) {
@@ -200,10 +201,12 @@
     const rows = DF.sync.all().filter(visible), b = new maplibregl.LngLatBounds();
     rows.forEach(r => b.extend([r.lng, r.lat]));
     // v2.4.3: full two-finger rotate + tilt (the N compass snaps back to north-up) · no tile fade + no re-fetch of expired tiles (battery + data)
-    map = new maplibregl.Map({ container, style: buildStyle(mode), attributionControl: false, dragRotate: true, pitchWithRotate: true, touchPitch: true, maxPitch: 60,
-      fadeDuration: 0, refreshExpiredTiles: false, maxTileCacheSize: DF.cfg.TILE_CACHE || 320,   // v3.2: bigger tile cache, so a zoom-out redraws from tiles already seen (map/MapLayers.js adds the neutral background + 120 ms raster cross-fade)
+    map = new maplibregl.Map({ container, style: buildStyle(mode), attributionControl: false, dragRotate: true, pitchWithRotate: false, touchPitch: false, maxPitch: 0,
+      fadeDuration: 0, refreshExpiredTiles: false, maxTileCacheSize: DF.cfg.TILE_CACHE || 320,   // v3.2: bigger tile cache, so a zoom-out redraws from tiles already seen (MapLayers adds the neutral background; raster fade is 0 for battery)
       center: rows.length ? b.getCenter() : [-98.5, 39.8], zoom: rows.length ? 13 : 3, maxZoom: 20, bearing: 0, pitch: 0 });
     map.touchZoomRotate.enableRotation(); map.keyboard.enableRotation();
+    map.on('movestart', () => { DF.map.gesturing = true; });
+    map.on('moveend', () => { DF.map.gesturing = false; DF.bus.emit('map:idle'); });   // overlay work waits for idle; pins are GPU layers, not re-laid-out each frame
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
     map.on('style.load', addLayers);
     map.on('style.load', arm);
@@ -218,14 +221,14 @@
     DF.bus.on('pins:changed', () => { frame(); if (!fitted) map.once('idle', frame); });   // camera moves never need the style, so frame at once (a slow or swapped tile style used to leave the whole-country view)
     map.once('load', () => {
       frame();                                                                                       // never overrides a jump / pan made before tiles finished
-      DF.$$('.maplibregl-ctrl-attrib').forEach(el => el.classList.add('maplibregl-compact-show', 'df-attrib'));   // credits badge always shown
+      DF.$$('.maplibregl-ctrl-attrib').forEach(el => { el.classList.add('maplibregl-compact', 'df-attrib'); el.classList.remove('maplibregl-compact-show'); });   // collapsed (i); tap to read Esri / OSM credits
     });
     // v3.1: one click handler that picks the pin / cluster whose CENTRE is nearest the finger (not "whatever is on top"), so overlapping neighbours never steal a tap
     const HIT_R = 26;
     function pick(pt) {
       const fs = map.queryRenderedFeatures([[pt.x - HIT_R, pt.y - HIT_R], [pt.x + HIT_R, pt.y + HIT_R]], { layers: ['pins', 'clusters'] });
       let best = null, bd = HIT_R + 1;
-      fs.forEach(f => { const q = map.project(f.geometry.coordinates), d = f.properties.cluster || !DF.pindrop ? Math.hypot(q.x - pt.x, q.y - pt.y) : DF.pindrop.dist(pt, q, map.getZoom()); if (d < bd) { bd = d; best = f; } });   // v3.2: a pin is the teardrop (tip → head), tap anywhere on it
+      fs.forEach(f => { const q = map.project(f.geometry.coordinates), d = DF.pindrop && DF.pindrop.dist && !f.properties.cluster ? DF.pindrop.dist(pt, q) : Math.hypot(q.x - pt.x, q.y - pt.y); if (d < bd) { bd = d; best = f; } });   // v3.3: nearest circle (or cluster) CENTRE wins
       return best;
     }
     map.on('click', e => {

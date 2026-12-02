@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // e2e · map speed on a phone (iPhone 13, DPR 3): (1) fast zoom-out tile load: imagery requests per zoom-out with 256 px tiles vs the old 128 px retina trick,
-// tile cache size, neutral background + cross-fade, and the previous zoom's tiles still drawn while the new ones load; (2) clustering: red count badges
+// tile cache size, neutral background under the imagery (no raster cross-fade), and the previous zoom's tiles still drawn while the new ones load; (2) clustering: red count badges
 // from national to neighbourhood zoom; (3) ?stress=3000: 3,000 fake pins, frame times (FPS / jank) during a national ↔ neighbourhood flight vs the 60-door map.
 const H = require('./harness.js');
 const IMG = /World_Imagery\/MapServer\/tile\//;
@@ -12,7 +12,7 @@ const IMG = /World_Imagery\/MapServer\/tile\//;
     fade: m.getPaintProperty('imagery', 'raster-fade-duration'), dpr: devicePixelRatio, bgCss: getComputedStyle(DF.$('#map')).backgroundColor }; });
   ok(st.ts === 256 && st.dpr >= 2, 'retina phone (DPR ' + st.dpr + ') fetches 256 px imagery tiles (the 128 px retina trick is gone)', st);
   ok(st.cache >= 300, 'tile cache holds ' + st.cache + ' tiles (zoom-out redraws from tiles already seen)', st);
-  ok(st.bg && st.bgIdx < st.imIdx && st.fade === 120 && /217, 221, 214/.test(st.bgCss), 'neutral background under the imagery (map layer + #map) and a 120 ms raster cross-fade: no black / white void', st);
+  ok(st.bg && st.bgIdx < st.imIdx && (st.fade === 0 || st.fade == null) && /217, 221, 214/.test(st.bgCss), 'neutral background under the imagery (map layer + #map) and no raster cross-fade (0 ms, saves GPU): no black / white void', st);
   // ---- fast zoom-out: 18 → 10 in 8 quick steps (finger-flick speed), counting imagery tile requests; then the same path elsewhere with 128 px tiles ----
   const zoomOut = c => p.evaluate(c => new Promise(res => { const m = DF.map.instance; DF.map.moved = true; m.jumpTo({ center: c, zoom: 18 });
     m.once('idle', () => { let z = 18, holes = 0, steps = 0; const step = () => { z -= 1; m.jumpTo({ zoom: z }); m.once('render', () => {
@@ -34,11 +34,13 @@ const IMG = /World_Imagery\/MapServer\/tile\//;
     const fs = m.queryRenderedFeatures({ layers: ['clusters'] }), pins = m.queryRenderedFeatures({ layers: ['pins'] }).length;
     res({ z, clusters: fs.length, labels: Array.from(new Set(fs.map(f => m.getLayoutProperty('clusters', 'icon-image') && ('' + f.properties.point_count)))).slice(0, 8), imgs: m.listImages().filter(i => /^clr-/.test(i)), pins }); }); }), [z, c]);
   const turf = await p.evaluate(() => { const r = DF.sync.all().filter(x => !x.stress); return [r.reduce((a, x) => a + x.lng, 0) / r.length, r.reduce((a, x) => a + x.lat, 0) / r.length]; });
-  const v4 = await view(4, [-100, 38]), v8 = await view(8, turf), v11 = await view(11, turf), v15 = await view(15, turf);
-  console.log('    ' + JSON.stringify([v4, v8, v11, v15].map(v => ({ z: v.z, clusters: v.clusters, pins: v.pins }))));
+  const v4 = await view(4, [-100, 38]), v8 = await view(8, turf), v11 = await view(11, turf), v15 = await view(15, turf), v17 = await view(17, turf);
+  console.log('    ' + JSON.stringify([v4, v8, v11, v15, v17].map(v => ({ z: v.z, clusters: v.clusters, pins: v.pins }))));
   ok(v4.clusters >= 4 && v4.imgs.some(i => /^clr-\dK\+$/.test(i)), 'national zoom (z4): metros group into red count clusters with a 1K+ / 2K+ badge', v4);
   ok(v8.clusters >= 1 && v11.clusters >= v8.clusters, 'state → city zoom: clusters split up as you zoom in (' + v8.clusters + ' → ' + v11.clusters + ')', [v8, v11]);
-  ok(v15.clusters === 0 && v15.pins > 50, 'neighbourhood zoom (z15): individual pins, no clusters (' + v15.pins + ' pins)', v15);
+  ok(v15.clusters >= 1 && v15.pins < 30, 'neighbourhood zoom (z15): overlapping doors merge into red count clusters (' + v15.clusters + ' clusters, ' + v15.pins + ' leftover pins)', v15);
+  // z17's viewport is a tight street (the old >50 bar was written for z15 when clustering stopped at z11). Clusters must be gone; more individual pins than the z15 leftovers is enough.
+  ok(v17.clusters === 0 && v17.pins > v15.pins, 'street zoom (z17): individual circle pins, no clusters (' + v17.pins + ' pins)', v17);
   ok(await p.evaluate(() => { const e = DF.map.instance.getLayoutProperty('clusters', 'icon-image'); return JSON.stringify(e).includes('clr-') && JSON.stringify(e).includes('K+'); }), "cluster badges are the red 'clr-' images with exact / 1K+ / 2K+ labels");
   ok(await p.evaluate(() => DF.map.instance.listImages().filter(i => /^clr-/.test(i)).every(i => /^clr-(\d{1,3}|\d+K\+)$/.test(i))), 'every cluster label is an exact count below 1,000 or N K+');
   await t.shot('v2-10-stress-3000-z11.png');

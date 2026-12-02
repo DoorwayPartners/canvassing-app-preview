@@ -20,12 +20,14 @@
   <link rel="stylesheet" href="door.css">
   <link rel="stylesheet" href="import/geo.css">
   <link rel="stylesheet" href="map-layers.css">
+  <link rel="stylesheet" href="ui-layout.css">
   <link rel="stylesheet" href="brand/doorway/theme.css" id="brand-css">
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous" defer></script>
   <script src="brand/brands.js" defer></script>
   <script src="config.env.js" defer></script><!-- persistent runtime endpoints (published host only; a 404 here is normal locally) -->
   <script src="config.public.js" defer></script>
   <script src="core/app.js" defer></script>
+  <script src="core/Power.js" defer></script>
   <script src="core/Brand.js" defer></script>
   <script src="demo/gas_browser.js" defer></script>
   <script src="demo/server.bundle.js" defer></script>
@@ -61,6 +63,7 @@
   <script src="ui/LeadImport.js" defer></script>
   <script src="ui/Export.js" defer></script>
   <script src="ui/Team.js" defer></script>
+  <script src="ui/Settings.js" defer></script>
   <script src="ui/AdminRoster.js" defer></script>
   <script src="ui/Connect.js" defer></script>
   <script src="map/PinStudio.js" defer></script>
@@ -79,31 +82,21 @@
       <span class="brand"><img class="brand-logo" id="brand-logo" src="brand/doorway/logo.svg" alt=""><span class="brand-name" id="brand-name">Canvassing App</span></span>
       <span class="sync-wrap"><span id="sync-state" class="sync-dot dot-local" role="status" aria-label="Sync"></span><span id="sync-queue" class="queue"></span></span>
     </header>
-    <div id="ring-legend" class="ring-legend" hidden></div>
     <div id="turf-badge" class="turf-badge" hidden>👆 Draw turf with your finger</div>
-    <div id="basemap-menu" class="basemap-menu layers-sheet" role="menu" aria-label="Map layers">
+    <div id="basemap-menu" class="basemap-menu layers-sheet" role="menu" aria-label="Map type">
       <p class="ls-h">Map type</p>
       <div class="ls-bases"><button type="button" data-b="esri" data-base="hybrid">Hybrid</button><button type="button" data-base="satellite">Satellite</button><button type="button" data-b="osm" data-base="street">Street</button><button type="button" data-b="google" data-base="google">Google Hybrid</button></div>
-      <div class="ls-toggles"><p class="ls-h">Layers</p>
-        <label class="ls-t"><input type="checkbox" id="lt-hn" data-layer="hn"><span>House numbers</span></label>
-        <label class="ls-t"><input type="checkbox" id="lt-bld" data-layer="bld"><span>Building outlines</span></label>
-        <label class="ls-t"><input type="checkbox" id="lt-adm" data-layer="adm"><span>State &amp; county lines</span></label>
-        <label class="ls-t"><input type="checkbox" id="lt-pack" data-layer="pack"><span>Pack outlines</span></label>
-        <label class="ls-t"><input type="checkbox" id="lt-comp" data-layer="comp"><span>Competitor fiber</span></label></div>
     </div>
-    <div id="qf-bar" class="qf-bar" role="toolbar" aria-label="Quick filters"><button type="button" class="qf" id="qf-status" aria-expanded="false">Status ▾</button><button type="button" class="qf manager-only" id="qf-rep" aria-expanded="false">Rep ▾</button><button type="button" class="qf" id="qf-pack" aria-expanded="false">Pack ▾</button><button type="button" class="qf qf-clear" id="qf-clear" aria-label="Clear quick filters" hidden>✕</button></div>
-    <div id="qf-menu" class="qf-menu" role="menu" hidden></div>
-    <div id="map-legend" class="map-legend" aria-label="Legend" hidden></div>
-    <div class="pills left">
-      <button type="button" class="pill" id="pill-filter" aria-label="Filters">⚟<b id="filter-badge" class="badge" hidden></b></button>
+    <div class="pills left" role="toolbar" aria-label="Map tools">
+      <button type="button" class="pill" id="pill-filter" aria-label="Filters">⚑<b id="filter-badge" class="badge" hidden></b></button>
       <button type="button" class="pill" id="pill-search" aria-label="Search">⌕</button>
       <button type="button" class="pill manager-only" id="pill-lasso" aria-label="Lasso area select">⬠</button>
     </div>
-    <div class="pills right">
-      <button type="button" class="pill mode-pill" id="pill-layers" aria-label="Map type and layers">Map ▾</button>
+    <div class="pills right" role="toolbar" aria-label="Map layers and location">
+      <button type="button" class="pill mode-pill" id="pill-layers" aria-label="Map type">▣</button>
+      <button type="button" class="pill add" id="pill-add" aria-label="Add a door at the crosshair" aria-pressed="false">＋</button>
       <button type="button" class="pill" id="pill-compass" aria-label="Compass: reset north">N</button>
       <button type="button" class="pill gps" id="pill-gps" aria-label="Recenter and follow me">◎</button>
-      <button type="button" class="pill add" id="pill-add" aria-label="Add a door at the crosshair" aria-pressed="false">＋</button>
     </div>
     <div id="search-bar" class="floatbar"><input id="search-input" type="search" placeholder="Search your doors" autocomplete="off"><button type="button" class="btn" id="search-geo" hidden>Search town / street ⌖</button><ul id="search-results"></ul></div>
     <div id="xhair" class="xhair" hidden aria-hidden="true"><i></i></div>
@@ -111,7 +104,7 @@
     <button type="button" id="route-clear" class="route-clear" hidden>Route ✕</button>
     <div id="wheel" class="wheel" role="dialog" aria-label="Add door here"><div class="crosshair"></div><div class="wheel-title">Add door here</div><div id="wheel-items" class="wheel-items"></div><button type="button" class="x wheel-x" id="wheel-cancel" aria-label="Cancel">×</button></div>
 
-    <article id="card" class="card" aria-live="polite">
+    <article id="card" class="card peek" aria-live="polite">
       <div class="grab"></div>
       <div class="card-head">
         <div class="card-title"><h2 id="card-name">Homeowner</h2><span id="card-status" class="status-chip">New</span></div>
@@ -124,6 +117,7 @@
       <p id="card-last" class="muted last"></p>
       <div id="lead-menu" class="lead-menu six" role="toolbar" aria-label="Disposition"></div>
       <div class="card-actions"><button type="button" class="btn" id="card-prev">← Prev</button><button type="button" class="btn primary" id="card-next">Next door →</button><button type="button" class="btn" id="card-appt-btn">Schedule</button></div>
+      <button type="button" class="card-more" id="card-more" aria-expanded="false">Show more</button>
       <form id="card-note-form" class="note-bar"><label for="card-note" class="sr">Note</label><input id="card-note" maxlength="500" placeholder="Add a note..."><button class="btn" type="submit">Save</button></form>
       <p id="card-today" class="card-today"></p>
     </article>
@@ -145,11 +139,38 @@
     <p class="muted small" id="lb-note">Doors = one per door per day from a field tap. Contacts = Go Back, Pitched, Not Interested, Appointment, Sold. Bulk changes don't count.</p>
   </section>
 
-  <section id="view-admin" class="view" aria-label="Team">
-    <header class="viewhead"><h1>Team</h1></header>
-    <div class="seg team-seg" role="tablist"><button type="button" class="on" data-team="reps">Reps</button><button type="button" data-team="import">Import</button><button type="button" data-team="history">History</button><button type="button" data-team="pins">Pins</button><button type="button" class="owner-only" data-team="connect">Connect</button></div>
+  <section id="view-admin" class="view" aria-label="Settings">
+    <header class="viewhead"><h1>Settings</h1></header>
+    <div class="seg team-seg" role="tablist"><button type="button" class="on" data-team="settings">Settings</button><button type="button" class="manager-only" data-team="reps">Team</button><button type="button" class="manager-only" data-team="import">Import</button><button type="button" class="manager-only" data-team="history">History</button><button type="button" class="manager-only" data-team="pins">Pins</button><button type="button" class="owner-only" data-team="connect">Connect</button></div>
 
-    <div class="team-pane" data-pane="reps">
+    <div class="team-pane" data-pane="settings">
+      <h3>Key</h3>
+      <p class="muted small">Colors and counts for the doors on the map. Tap a status to show only those pins.</p>
+      <div id="map-legend" class="map-legend" aria-label="Legend"></div>
+      <div id="ring-legend" class="ring-legend" hidden></div>
+      <h3>Map overlays</h3>
+      <div id="settings-layers" class="ls-toggles">
+        <label class="ls-t"><input type="checkbox" id="lt-hn" data-layer="hn"><span>House numbers</span></label>
+        <label class="ls-t"><input type="checkbox" id="lt-bld" data-layer="bld"><span>Building outlines</span></label>
+        <label class="ls-t"><input type="checkbox" id="lt-adm" data-layer="adm"><span>State &amp; county lines</span></label>
+        <label class="ls-t"><input type="checkbox" id="lt-pack" data-layer="pack"><span>Pack outlines</span></label>
+        <label class="ls-t"><input type="checkbox" id="lt-comp" data-layer="comp"><span>Competitor fiber</span></label>
+      </div>
+      <h3>Map gestures</h3>
+      <label class="toggle-row"><input type="checkbox" id="set-lock"> <span>Lock north (no rotate)</span></label>
+      <p class="muted small">Two-finger twist turns the map. The compass eases it back to north.</p>
+      <h3>Install</h3>
+      <p class="muted small" id="set-install-hint">Add this app to your home screen for a full-screen field view.</p>
+      <div class="pv-actions"><button type="button" class="btn" id="set-install">Install</button></div>
+      <div class="preview-only" hidden>
+        <h3>Preview</h3>
+        <label><span>Brand (preview)</span><select id="set-brand"></select></label>
+        <div class="pv-actions"><button type="button" class="btn" id="set-stress">Add 3,000 test pins</button></div>
+        <p class="muted small">Test pins are fake, stay on this phone, and vanish when you refresh.</p>
+      </div>
+    </div>
+
+    <div class="team-pane" data-pane="reps" hidden>
       <div class="pv-scroll" data-fit><table class="grid wrap"><thead><tr><th>Name</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody id="team-body"></tbody></table></div>
       <div id="invite-row" class="invite-row" hidden><input id="invite-out" readonly aria-label="Invite link"></div>
       <form id="team-form" class="team-form"><h3>Add or update a rep</h3><input id="tm-name" placeholder="Full name" maxlength="40" aria-label="Full name"><select id="tm-role" aria-label="Role"><option>Agent</option><option>Manager</option></select><select id="tm-camp" hidden aria-label="List"></select><input id="tm-pin" inputmode="numeric" maxlength="6" placeholder="6-digit PIN (optional)" autocomplete="off" aria-label="PIN"><button class="btn primary" type="submit">Save rep</button></form>
@@ -215,11 +236,13 @@
   <button type="button" class="tab" data-tab="map"><i>🗺️</i>Map</button>
   <button type="button" class="tab" data-tab="list"><i>☰</i>List</button>
   <button type="button" class="tab" data-tab="board"><i>🏆</i>Leaderboard</button>
-  <button type="button" class="tab" data-tab="admin" id="tab-admin" hidden><i>⚙</i>Team</button>
+  <button type="button" class="tab" data-tab="admin" id="tab-admin"><i>⚙</i>Settings</button>
 </nav>
 
 <div id="filter-drawer" class="modal drawer" role="dialog" aria-label="Filters"><div class="sheet">
   <div class="sheet-head"><h2>Filters</h2><span><button type="button" class="btn link" id="filter-reset">Reset</button> <button type="button" class="x" data-close="filter-drawer" aria-label="Close">×</button></span></div>
+  <div id="qf-bar" class="qf-bar" role="toolbar" aria-label="Quick filters"><button type="button" class="qf" id="qf-status" aria-expanded="false">Status ▾</button><button type="button" class="qf manager-only" id="qf-rep" aria-expanded="false">Rep ▾</button><button type="button" class="qf" id="qf-pack" aria-expanded="false">Pack ▾</button><button type="button" class="qf qf-clear" id="qf-clear" aria-label="Clear quick filters" hidden>✕</button></div>
+  <div id="qf-menu" class="qf-menu" role="menu" hidden></div>
   <div id="filter-body"></div>
 </div></div>
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// e2e · map layers on a phone: the Layers sheet (Hybrid / Satellite / Street / Google + 5 overlay switches saved per phone), pack outlines (teal hull + buffer,
-// P-labels), the hatched demo competitor-fiber area, state & county lines, the boxed legend with counts, the quick-filter pill bar, and the ◎ button
+// e2e · map layers on a phone: the Layers sheet (Hybrid / Satellite / Street / Google), overlay switches in Settings, pack outlines (teal hull + buffer,
+// P-labels), the hatched demo competitor-fiber area, state & county lines, the Key legend in Settings, the Filter-sheet chips, and the ◎ button
 // (smooth glide, "Jump to turf" when the rep is more than 1 mile away).
 const H = require('./harness.js');
 const ready = p => p.waitForFunction(() => DF.map.ready && DF.map.instance.isStyleLoaded() !== false, null, { timeout: 20000 }).then(() => p.waitForTimeout(400));
@@ -20,20 +20,24 @@ const fitDoors = async p => {
   const t = await H.start('map layers, legend, quick filters, locate'), p = t.page, ok = t.ok;
   await H.signIn(p, 'owner', '123456'); await p.waitForTimeout(1500); await H.settle(p);
   const tally = await p.evaluate(() => { const n = {}; DF.sync.all().forEach(r => { n[r.status_code] = (n[r.status_code] || 0) + 1; }); return n; });
-  // ---------- 1. Layers sheet ----------
+  // ---------- 1. Layers sheet (map type) + Settings overlay switches ----------
   await p.click('#pill-layers'); await p.waitForTimeout(250);
   const sheet = await p.evaluate(() => ({ open: DF.$('#basemap-menu').classList.contains('open'), bases: DF.$$('#basemap-menu [data-base]').map(b => b.dataset.base), on: DF.$$('#basemap-menu [data-base].on').map(b => b.dataset.base),
-    toggles: DF.$$('#basemap-menu [data-layer]').map(c => c.dataset.layer + ':' + c.checked), pill: DF.$('#pill-layers').textContent }));
+    toggles: DF.$$('#basemap-menu [data-layer]').length, pill: DF.$('#pill-layers').getAttribute('aria-label') }));
   ok(sheet.open && sheet.bases.join() === 'hybrid,satellite,street,google' && sheet.on.join() === 'hybrid' && /Hybrid/.test(sheet.pill), 'Layers sheet: Hybrid · Satellite · Street · Google Hybrid, Hybrid selected', sheet);
-  ok(sheet.toggles.join() === 'hn:true,bld:true,adm:true,pack:true,comp:true', 'Layers sheet: 5 overlay switches, all on by default', sheet.toggles);
+  ok(sheet.toggles === 0, 'overlay switches are not on the map Layers sheet (they live in Settings)', sheet);
   await t.shot('v2-20-layers-sheet.png');
+  await p.evaluate(() => DF.$('#basemap-menu').classList.remove('open'));
+  await H.tab(p, 'admin'); await p.waitForSelector('#view-admin.active');
+  const sw = await p.evaluate(() => DF.$$('#settings-layers [data-layer]').map(c => c.dataset.layer + ':' + c.checked));
+  ok(sw.join() === 'hn:true,bld:true,adm:true,pack:true,comp:true', 'Settings: 5 overlay switches, all on by default', sw);
   await p.click('#lt-pack'); await p.waitForTimeout(200);
-  ok(await p.evaluate(() => DF.$('#basemap-menu').classList.contains('open')), 'flipping a switch keeps the sheet open');
   ok((await vis(p, 'ov-pack-line')) === 'none' && (await vis(p, 'ov-pack-label')) === 'none' && await p.evaluate(() => DF.store.get('layers').pack === false), 'Pack outlines off → hidden on the map and saved on this phone');
   await p.click('#lt-hn'); await p.waitForTimeout(150);
   ok((await vis(p, 'hy-housenumbers')) === 'none', 'House numbers off → the house-number labels hide');
   await p.click('#lt-hn'); await p.click('#lt-pack'); await p.waitForTimeout(150);
   ok((await vis(p, 'ov-pack-line')) === 'visible' && (await vis(p, 'hy-housenumbers')) === 'visible', 'switches back on → layers visible again');
+  await H.tab(p, 'map'); await H.idle(p);
   // ---------- 2. overlays under the pins ----------
   const ov = await p.evaluate(() => { const ids = DF.map.instance.getStyle().layers.map(l => l.id), at = id => ids.indexOf(id);
     return { ids: ['ov-bg', 'ov-buildings', 'ov-comp-fill', 'ov-adm-county', 'ov-adm-state', 'ov-pack-fill', 'ov-pack-line', 'ov-pack-label', 'hy-housenumbers'].map(id => [id, at(id)]), clusters: at('clusters'), pins: at('pins'),
@@ -49,13 +53,15 @@ const fitDoors = async p => {
   ok(drawn.line > 0 && drawn.label === 3 && drawn.comp > 0, 'on screen: pack outlines, 3 P-labels and the competitor-fiber hatch are drawn', drawn);
   await t.shot('v2-21-pack-outlines-competitor.png');
   // ---------- 3. Satellite and Street keep the overlays + switches ----------
-  await p.click('#lt-comp').catch(() => {}); await p.click('#pill-layers'); await p.click('#lt-comp'); await p.click('#basemap-menu [data-base=satellite]'); await ready(p);
-  const sat = await p.evaluate(() => { const s = DF.map.instance.getStyle(); return { refs: !!s.sources['ref-roads'], img: !!s.sources.imagery, hn: !!DF.map.instance.getLayer('ov-housenumbers'), mode: DF.map.mode, pill: DF.$('#pill-layers').textContent,
+  await p.evaluate(() => DF.layers.set('comp', false));
+  await p.click('#pill-layers'); await p.click('#basemap-menu [data-base=satellite]'); await ready(p);
+  const sat = await p.evaluate(() => { const s = DF.map.instance.getStyle(); return { refs: !!s.sources['ref-roads'], img: !!s.sources.imagery, hn: !!DF.map.instance.getLayer('ov-housenumbers'), mode: DF.map.mode, pill: DF.$('#pill-layers').getAttribute('aria-label'),
     on: DF.$$('#basemap-menu [data-base].on').map(b => b.dataset.base).join(), pack: !!DF.map.instance.getLayer('ov-pack-line'), comp: DF.map.instance.getLayer('ov-comp-fill') && DF.map.instance.getLayoutProperty('ov-comp-fill', 'visibility') }; });
   ok(sat.img && !sat.refs && sat.mode === 'satellite' && /Satellite/.test(sat.pill) && sat.on === 'satellite', 'Satellite = imagery only (no road / place labels), pill says Satellite', sat);
   ok(sat.hn && sat.pack && sat.comp === 'none', 'after the basemap swap the overlays are back, house numbers included, and a switch left off stays off', sat);
-  await p.click('#pill-layers'); await p.click('#lt-comp'); await p.click('#basemap-menu [data-base=street]'); await ready(p);
-  const street = await p.evaluate(() => ({ base: DF.map.base, pack: !!DF.map.instance.getLayer('ov-pack-line'), adm: !!DF.map.instance.getLayer('ov-adm-state'), pill: DF.$('#pill-layers').textContent, pins: !!DF.map.instance.getLayer('pins') }));
+  await p.evaluate(() => DF.layers.set('comp', true));
+  await p.click('#pill-layers'); await p.click('#basemap-menu [data-base=street]'); await ready(p);
+  const street = await p.evaluate(() => ({ base: DF.map.base, pack: !!DF.map.instance.getLayer('ov-pack-line'), adm: !!DF.map.instance.getLayer('ov-adm-state'), pill: DF.$('#pill-layers').getAttribute('aria-label'), pins: !!DF.map.instance.getLayer('pins') }));
   ok(street.base === 'osm' && street.pack && street.adm && street.pins && /Street/.test(street.pill), 'Street map: pack outlines, state lines and pins all there', street);
   await p.click('#pill-layers'); await p.click('#basemap-menu [data-base=hybrid]'); await ready(p);
   ok(await p.evaluate(() => DF.map.base === 'esri' && DF.map.mode === 'hybrid' && !!DF.map.instance.getLayer('ov-comp-fill')), 'back to Hybrid');
@@ -74,7 +80,9 @@ const fitDoors = async p => {
   } else {
     ok(true, 'zoomed out over Colorado: crisp state + county lines are drawn (offline tiles: skipped)');
   }
-  // ---------- 5. legend box with counts ----------
+  // ---------- 5. legend / Key in Settings ----------
+  await H.tab(p, 'admin'); await p.waitForSelector('#view-admin.active');
+  ok(await p.evaluate(() => !DF.$('#view-map #map-legend') && !!DF.$('#view-admin #map-legend')), 'the Key lives in Settings, not on the map');
   const lg = await p.evaluate(() => ({ hidden: DF.$('#map-legend').hidden, total: DF.$('#ml-total').textContent, rows: DF.$$('#map-legend .ml-row').map(b => [b.dataset.code, +b.querySelector('b').textContent]), keys: DF.$$('#map-legend .ml-key span').map(s => s.textContent) }));
   ok(!lg.hidden && lg.total === '60' && lg.rows.length === 4 && lg.rows.every(([c, n]) => tally[c] === n), 'legend box: 60 doors, top 4 statuses with their exact counts', { lg, tally });
   ok(lg.keys.includes('Pack outline') && lg.keys.includes('Comp. fiber'), 'legend box: keys for the pack outlines and competitor fiber', lg.keys);
@@ -85,11 +93,9 @@ const fitDoors = async p => {
   ok((await fcN(p)) === tally[ni] && await p.evaluate(c => DF.filters.state.statuses && DF.filters.state.statuses.has(c) && DF.$('#qf-status').classList.contains('on'), ni), 'tap a legend row → only that status on the map (' + tally[ni] + ' ' + ni + '), Status chip lit');
   await p.click('#map-legend .ml-row[data-code="' + ni + '"]'); await p.waitForTimeout(150);
   ok((await fcN(p)) === 60, 'tap it again → all 60 doors back');
-  await p.evaluate(id => DF.bus.emit('pin:selected', id), await p.evaluate(() => DF.sync.all()[5].lead_id)); await p.waitForSelector('#card.open'); await p.waitForTimeout(400);
-  ok(await p.evaluate(() => getComputedStyle(DF.$('#map-legend')).display === 'none'), 'legend box hides under the door card');
-  await p.evaluate(() => { DF.map.select([]); DF.$('#card').classList.remove('open'); }); await p.waitForTimeout(500);
-  ok(await p.evaluate(() => getComputedStyle(DF.$('#map-legend')).display !== 'none'), '…and comes back when the card closes');
-  // ---------- 6. quick-filter pill bar ----------
+  await H.tab(p, 'map'); await H.idle(p);
+  // ---------- 6. Filter sheet (Status / Rep / Pack chips) ----------
+  await p.click('#pill-filter'); await p.waitForSelector('#filter-drawer.open');
   await p.click('#qf-status'); await p.waitForTimeout(150);
   const menu = await p.evaluate(() => ({ open: !DF.$('#qf-menu').hidden, all: DF.$('#qf-menu .qf-opt[data-v=""] b').textContent, opts: DF.$$('#qf-menu .qf-opt').filter(b => b.dataset.v).map(b => [b.dataset.v, +b.querySelector('b').textContent]) }));
   ok(menu.open && menu.all === '60' && menu.opts.every(([c, n]) => tally[c] === n) && menu.opts.length === Object.keys(tally).length, 'Status ▾ lists every status on the map with its count', menu);
@@ -110,6 +116,7 @@ const fitDoors = async p => {
   ok((await fcN(p)) === 5 && (await p.textContent('#qf-pack')).startsWith('P2') && (await p.textContent('#ml-total')) === '5', 'Avery + P2 → 5 doors; the legend total follows');
   await p.click('#qf-clear'); await p.waitForTimeout(150);
   ok((await fcN(p)) === 60 && !(await p.isVisible('#qf-clear')) && (await p.textContent('#filter-badge')) === '', '✕ clears the quick filters → 60 doors');
+  await p.evaluate(() => DF.closeModal('filter-drawer'));
   // ---------- 7. ◎ locate: smooth glide + Jump to turf ----------
   // Wait for movestart then idle/moveend (15 s cap). Assert the final centre, not frame count: slow CI coalesced move events (8 frames in 2248 ms) and failed a >= 15 check even though the camera landed on the rep.
   const glide = () => p.evaluate(() => new Promise(res => {

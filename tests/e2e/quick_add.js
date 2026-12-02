@@ -5,19 +5,17 @@ const { H, fly } = require('./door_lib.js');
   const t = await H.start('piece C: quick add + Map|List tabs'), p = t.page, ok = t.ok;
   await p.context().route(/nominatim\.openstreetmap\.org\/reverse/, r => r.fulfill({ json: { address: { house_number: '4321', road: 'Test Way', city: 'Centennial', postcode: '80015', 'ISO3166-2-lvl4': 'US-CO' } }, headers: { 'access-control-allow-origin': '*' } }));
   await H.signIn(p, 'agent-1', '111111'); await H.quiet(p);
-  // ---- Map | List switch ----
-  const seg = await p.evaluate(() => { const s = DF.$('#view-map .top-seg'), b = s.getBoundingClientRect(), me = DF.$('#me-name').getBoundingClientRect(), br = DF.$('#view-map .topbar .brand').getBoundingClientRect();
-    return { labels: DF.$$('button', s).map(x => x.textContent), on: DF.$$('button.on', s).map(x => x.textContent), clearOfMe: b.right <= me.left, clearOfBrand: b.left >= br.right, inside: b.left >= 0 && b.right <= 390 }; });
-  ok(seg.labels.join() === 'Map,List' && seg.on.join() === 'Map' && seg.clearOfMe && seg.clearOfBrand && seg.inside, 'top bar has a Map | List switch (Map on), clear of the logo and the Me button', seg);
+  // ---- Map | List: bottom nav (the map itself stays clear); a Map | List switch also sits in the List header ----
+  ok(await p.evaluate(() => !DF.$('#view-map .top-seg') && DF.$$('.tabs [data-tab]').map(t => t.dataset.tab).join() === 'map,list,board,admin'), 'the map has no Map|List switch; Map and List are in the bottom nav');
   await t.shot('c10-map-list-switch-map.png');
-  await p.click('#view-map .top-seg [data-top="list"]'); await H.quiet(p);
+  await p.click('.tabs [data-tab="list"]'); await H.quiet(p);
   const lv = await p.evaluate(() => ({ list: DF.$('#view-list').classList.contains('active'), tab: DF.$('.tabs .tab.active').dataset.tab, on: DF.$$('#view-list .top-seg button.on').map(x => x.textContent), vis: DF.$('#view-list .top-seg').getBoundingClientRect().height > 0, cur: DF.currentTab }));
-  ok(lv.list && lv.tab === 'list' && lv.on.join() === 'List' && lv.vis && lv.cur === 'list', 'tapping List opens the List view; the bottom bar and the switch in the List header follow', lv);
+  ok(lv.list && lv.tab === 'list' && lv.on.join() === 'List' && lv.vis && lv.cur === 'list', 'tapping List opens the List view; the switch in the List header follows', lv);
   await t.shot('c11-map-list-switch-list.png');
   await p.click('#view-list .top-seg [data-top="map"]'); await H.quiet(p);
-  ok(await p.evaluate(() => DF.$('#view-map').classList.contains('active') && DF.$('.tabs .tab.active').dataset.tab === 'map' && DF.$$('#view-map .top-seg button.on')[0].textContent === 'Map'), 'tapping Map in the List header goes back to the map');
+  ok(await p.evaluate(() => DF.$('#view-map').classList.contains('active') && DF.$('.tabs .tab.active').dataset.tab === 'map'), 'tapping Map in the List header goes back to the map');
   await p.click('.tabs [data-tab="list"]'); await H.quiet(p);
-  ok(await p.evaluate(() => DF.$$('#view-map .top-seg button.on')[0].textContent === 'List'), 'switching with the bottom bar updates the top switch too');
+  ok(await p.evaluate(() => DF.$$('#view-list .top-seg button.on').map(x => x.textContent).join() === 'List'), 'switching with the bottom bar updates the List-header switch too');
   await p.click('.tabs [data-tab="map"]'); await H.quiet(p);
   // ---- quick add ----
   ok(await p.isVisible('#pill-add'), 'the + button is on the map for reps too');

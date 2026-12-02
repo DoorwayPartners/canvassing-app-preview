@@ -7,10 +7,11 @@
   const $ = s => DF.$(s);
   const slug = s => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const COLOR = /^#[0-9a-f]{6}$/i;
-  let pane = 'reps';
+  let pane = 'settings';
 
   function show(p) {
-    if (p === 'connect' && !DF.isOwner()) p = 'reps';
+    if (p === 'connect' && !DF.isOwner()) p = DF.isManager() ? 'reps' : 'settings';
+    if (p !== 'settings' && !DF.isManager()) p = 'settings';
     pane = p;
     DF.$$('.team-seg button').forEach(b => b.classList.toggle('on', b.dataset.team === p));
     DF.$$('.team-pane').forEach(el => { el.hidden = el.dataset.pane !== p; });

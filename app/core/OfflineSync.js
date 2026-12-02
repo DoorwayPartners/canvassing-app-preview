@@ -21,7 +21,7 @@
   applyStatuses();
 
   const leads = new Map(), queue = new Map();
-  let events = [], meta = {}, db = null, flushTimer = null, flushing = false;
+  let events = [], meta = {}, db = null, flushTimer = null, flushing = false, autoId = 0;
 
   // ---- schema ----
   const normAddr = s => String(s || '').toUpperCase().replace(/[.,#]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -189,14 +189,19 @@
     } catch (e) { if (String(e.message || e) !== 'busy') busyMs = 0; DF.bus.emit('sync:state', 'offline'); return { error: String(e.message || e) }; }
     finally { flushing = false; if (busyMs && navigator.onLine !== false && syncUrl()) scheduleFlush(busyMs + Math.round(Math.random() * 1000)); else if (queue.size && navigator.onLine !== false && syncUrl()) scheduleFlush(15000); }
   }
-  function scheduleFlush(ms) { clearTimeout(flushTimer); flushTimer = setTimeout(flush, ms); }
+  function scheduleFlush(ms) { clearTimeout(flushTimer); flushTimer = 0; if (document.visibilityState === 'hidden') return; flushTimer = setTimeout(flush, ms); }
   function startAuto() {
     window.addEventListener('online', () => flush());
     window.addEventListener('offline', () => DF.bus.emit('sync:state', 'offline'));
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (queue.size) flush({ hidden: true }); } else flush(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        if (queue.size) flush({ hidden: true });
+        clearInterval(autoId); autoId = 0; clearTimeout(flushTimer); flushTimer = 0;
+      } else { if (!autoId) autoId = setInterval(flush, DF.cfg.FLUSH_EVERY_MS); flush(); }
+    });
     window.addEventListener('focus', () => flush());
     window.addEventListener('pageshow', e => { if (e.persisted) flush(); });   // PWA resumed from the back-forward cache: pull + push at once
-    setInterval(flush, DF.cfg.FLUSH_EVERY_MS);
+    autoId = setInterval(flush, DF.cfg.FLUSH_EVERY_MS);
     flush();
   }
 
@@ -209,6 +214,7 @@
     outbox: () => Array.from(queue.values()),
     queueSize: () => queue.size,
     meta: k => meta[k],
+    flushIntervalOn: () => !!autoId,
     knock: code => !!(BY_CODE[code] && BY_CODE[code].knock),
     contact: code => !!(BY_CODE[code] && BY_CODE[code].contact)
   };

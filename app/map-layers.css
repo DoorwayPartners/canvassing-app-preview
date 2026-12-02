@@ -23,7 +23,7 @@
 .qf-opt span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .qf-opt b { color: #6b7280; font-weight: 700; } .qf-opt.on { background: var(--soft, #fdecec); color: var(--red, #e31b23); }
 .qf-opt.on b { color: inherit; }
-.ml-dot { flex: 0 0 auto; width: 11px; height: 11px; border-radius: 50%; background: var(--c, #9ca3af); box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgba(0, 0, 0, .15); }
+.ml-dot { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 50%; background: var(--c, #9ca3af); box-shadow: 0 0 0 1.5px #fff, 0 1px 2px rgba(0, 0, 0, .35); }
 /* ---- compact legend box (persistent; hidden only under the door card) ---- */
 .map-legend { position: absolute; right: 12px; bottom: 72px; z-index: 5; width: 132px; background: rgba(255, 255, 255, .95); border-radius: 12px; box-shadow: var(--shadow); padding: 6px 4px 4px; font-size: 12px; }
 .map-legend[hidden] { display: none; }

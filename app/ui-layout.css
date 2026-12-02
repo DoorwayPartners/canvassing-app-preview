@@ -1,0 +1,47 @@
+/* Canvassing App 3.3 — compact door-card peek, Settings tab, Filter-sheet chips.
+   Reuses the original Field map pills. Loaded last so these rules win. Zero inline styles. */
+
+/* Filter pill lights up when a filter is on */
+#pill-filter.on { background: var(--red, #e31b23); color: #fff; }
+#pill-filter .badge { top: -4px; right: -4px; }
+
+/* layers sheet is map type only (overlay switches live in Settings) */
+.basemap-menu.layers-sheet { width: 200px; }
+
+/* install bar stays between the map and the tab bar: it shrinks the map, never covers the map or the card */
+/* (styles-v2.css already places it there; this file does not override that.) */
+
+/* Filter sheet: Status / Rep / Pack chips live here, not on the map */
+#filter-drawer .qf-bar { position: static; left: auto; right: auto; top: auto; display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 10px; overflow: visible; z-index: auto; }
+#filter-drawer .qf-menu { position: static; left: auto; right: auto; top: auto; max-height: 36vh; margin-bottom: 8px; box-shadow: none; border: 1px solid var(--line); z-index: auto; }
+#filter-drawer .qf { box-shadow: none; border: 1px solid var(--line); }
+
+/* Settings: Key + overlay switches + gestures */
+#view-admin .map-legend, #view-admin .ring-legend { position: static; width: auto; max-width: 100%; bottom: auto; right: auto; left: auto; box-shadow: none; pointer-events: auto; margin: 0 0 12px; }
+#view-admin .map-legend { background: var(--soft, #f5f5f7); }
+#view-admin .ring-legend { display: flex; }
+#settings-layers { border: 0; padding: 0; display: flex; flex-direction: column; }
+#settings-layers .ls-t { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 15px; }
+#settings-layers .ls-t input { width: 18px; height: 18px; margin: 0; accent-color: var(--red, #e31b23); }
+
+/* door card: compact peek (~ a third of the phone) vs expanded */
+#card { max-height: 62dvh; }
+#card.peek { max-height: 38dvh; overflow: hidden; }
+#card.peek #card-meta, #card.peek #card-last, #card.peek #card-today, #card.peek #card-note-form,
+#card.peek .card-actions, #card.peek #card-appt, #card.peek #card-intel, #card.peek .more-btn,
+#card.peek #more-row, #card.peek #card-details, #card.peek #geo-note { display: none; }
+#card.peek .lead-menu { padding: 6px 0 2px; }
+#card.peek .doorgrid .dispo.top { min-height: 56px; }
+#card.peek .doorgrid .dispo.top i { font-size: 20px; }
+#card.peek .doorgrid .dispo.top span { font-size: 12px; }
+#card.peek .card-head h2, #card.peek #card-name { font-size: 17px; margin: 0; }
+#card.peek .address { margin: 4px 0 2px; font-size: 14px; }
+#card.peek .card-head-actions { gap: 4px; }
+#card-more { display: none; width: 100%; margin: 4px 0 0; border: 0; background: none; color: var(--muted); font-weight: 700; font-size: 13px; padding: 6px 0 2px; }
+#card.peek #card-more, #card.expanded #card-more { display: block; }
+#card.expanded #card-more { border-top: 1px solid var(--line); margin-top: 8px; }
+
+/* Location pulse on Follow; stop it (and any other CSS animation) when hidden or the map has been idle 10s */
+@keyframes df-gps-pulse { 50% { box-shadow: 0 0 0 6px rgba(26, 115, 232, 0.28); } }
+.pill.gps-follow { animation: df-gps-pulse 1.6s ease-in-out infinite; }
+html.df-hidden *, html.df-idle * { animation-play-state: paused; }

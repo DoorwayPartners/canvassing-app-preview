@@ -63,7 +63,7 @@
     DF.store.set('user', { id: r.id });
     DF.campaign = DF.store.get('campaign.' + r.id, DF.isManager() ? '*' : (DF.myCampaigns()[0] || DF.cfg.DEFAULT_CAMPAIGN));
     DF.$('#me-name').textContent = r.name.split(' ')[0];
-    DF.$('#tab-admin').hidden = !DF.isManager();
+    DF.$('#tab-admin').hidden = false;
     document.body.classList.toggle('role-manager', DF.isManager());
     document.body.classList.toggle('role-owner', DF.isOwner());
     DF.bus.emit('auth:changed', DF.auth);
@@ -75,9 +75,8 @@
     : (r.campaigns || []).find(c => c !== '*') || DF.cfg.DEFAULT_CAMPAIGN);
   // sign-in, invites, sessions and re-auth live in core/Auth.js (v2.5.2)
 
-  // ---- 4-tab nav: Map | List | Leaderboard | Team (managers) ----
+  // ---- 4-tab nav: Map | List | Leaderboard | Settings (Team / Import / Connect live inside Settings) ----
   DF.showTab = function (name) {
-    if (name === 'admin' && !DF.isManager()) name = 'map';
     DF.$$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
     DF.$$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
     DF.currentTab = name;
@@ -95,8 +94,9 @@
       catch (e) { console.error('[DF] fixture', e); }
     }
     await DF.signIn(await DF.takeInvite());
-    ['card', 'filters', 'list', 'board', 'lasso', 'imports', 'exporter', 'admin', 'adminRoster', 'connect', 'pins', 'pwa', 'cardplus', 'followups', 'me', 'bulk', 'quickadd', 'toptabs'].forEach(m => DF[m] && DF[m].init && DF[m].init());
+    ['card', 'filters', 'list', 'board', 'lasso', 'imports', 'exporter', 'admin', 'adminRoster', 'connect', 'pins', 'pwa', 'cardplus', 'followups', 'me', 'bulk', 'quickadd', 'toptabs', 'settings'].forEach(m => DF[m] && DF[m].init && DF[m].init());
     DF.map.init('map');
+    if (DF.power) DF.power.init();
     DF.tools.init();
     DF.sync.startAuto();
     DF.showTab('map');

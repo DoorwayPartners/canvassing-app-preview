@@ -5,7 +5,7 @@
   'use strict';
   const DF = window.DF, $ = s => DF.$(s);
   let on = false;
-  const set = v => { on = !!v; $('#xhair').hidden = !on; $('#xhair-bar').hidden = !on; $('#pill-add').classList.toggle('active', on); $('#pill-add').setAttribute('aria-pressed', String(on)); if (on) { DF.bus.emit('map:blank'); DF.toast('Move the map: the crosshair tip is the house'); } };
+  const set = v => { on = !!v; $('#xhair').hidden = !on; $('#xhair-bar').hidden = !on; $('#pill-add').classList.toggle('active', on); $('#pill-add').setAttribute('aria-pressed', String(on)); if (on) { DF.bus.emit('map:blank'); DF.toast('Move the map: the crosshair centre is the house'); } };
   async function drop() {
     if (!on || !DF.map.instance) return null;
     const c = DF.map.instance.getCenter(); $('#xhair-drop').disabled = true; $('#xhair-drop').textContent = 'Finding address…';

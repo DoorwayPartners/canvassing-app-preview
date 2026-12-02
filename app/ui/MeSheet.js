@@ -12,7 +12,7 @@
     $('#me-lock').checked = DF.tools.lockNorth();
     $('#me-sync-text').textContent = syncText();
     $('#me-version').textContent = (DF.brand ? DF.brand.name + ' · ' : '') + 'v' + DF.cfg.VERSION + (DF.cfg.DEMO === 'on' ? ' · preview (fake data)' : '');
-    const pv = DF.$('.preview-only'); pv.hidden = DF.cfg.DEMO !== 'on';
+    DF.$$('.preview-only').forEach(el => { el.hidden = DF.cfg.DEMO !== 'on'; });
     $('#me-brand').innerHTML = DF.brandKit.list().map(b => '<option value="' + DF.esc(b.id) + '"' + (DF.brand && b.id === DF.brand.id ? ' selected' : '') + '>' + DF.esc(b.name) + '</option>').join('');
     DF.openModal('modal-me');
   }

@@ -47,6 +47,8 @@ tests() {
   run e2e_quick  node tests/e2e/quick_add.js
   run e2e_geo    node tests/e2e/geo_import.js
   run e2e_csvst  node tests/e2e/csv_status.js
+  run e2e_ui     node tests/e2e/map_ui.js
+  run e2e_batt   node tests/e2e/map_battery.js
   # tests/e2e/tiles_smoke.js (real Esri tiles) runs only against the live URL after a deploy: CA_LIVE_URL=… node tests/e2e/tiles_smoke.js
   run map_geo    node tests/test_map_layers.js
   run e2e_layers node tests/e2e/map_layers.js   # locate now asserts final centre after idle, not frame counts, so it can share the pool

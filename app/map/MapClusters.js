@@ -1,5 +1,6 @@
-// Canvassing App 3.2 — MapClusters: SalesRabbit-style red count clusters from national to neighbourhood zoom ('62', '1K+', '2K+'; MapLibre's built-in
-// Supercluster in a web worker, 40 px radius in MapEngine), badges grow a little with the count, images drawn once per label and kept across zooms (no stutter).
+// Canvassing App 3.2 — MapClusters: SalesRabbit-style red count clusters from national through neighbourhood zoom ('62', '1K+', '2K+'; MapLibre's built-in
+// Supercluster in a web worker, 40 px radius and clusterMaxZoom 15 in MapEngine, so overlapping pins merge at z15 and below), badges grow a little with the count, images drawn once per label and kept across zooms (no stutter).
+// Clusters are not recomputed on the main thread or on every frame (no map 'render'/'move' hook); the worker updates on data changes and camera settle. No idle pin animations.
 // Preview-only stress mode: ?stress=3000 adds 3,000 seeded FAKE doors (70 % around the turf, 30 % over other metros) without touching the phone's data.
 // DF.perf.measure(fn) records requestAnimationFrame frame times while fn runs (FPS / jank numbers for tests/e2e/map_layers.js).
 (function () {

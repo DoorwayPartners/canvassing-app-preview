@@ -30,7 +30,7 @@
 /* ---- lasso bulk sheet ---- */
 .bulk .bk-break { margin-bottom: 4px; max-height: 26dvh; overflow-y: auto; }
 .bk-row { display: grid !important; grid-template-columns: 26px minmax(0, 1.3fr) minmax(0, 1fr) 34px; gap: 8px; }
-.bk-row i { width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; }
+.bk-row i { width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; box-shadow: 0 0 0 1.5px #fff, 0 1px 2px rgba(0, 0, 0, .35); }
 .bk-row b { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .bk-row progress { width: 100%; height: 8px; accent-color: var(--c); }
 .bk-row span { text-align: right; }

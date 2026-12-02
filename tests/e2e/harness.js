@@ -110,9 +110,10 @@ const tab = (page, name) => page.click('.tabs [data-tab="' + name + '"]');
 const idle = (page, ms) => page.evaluate(t => new Promise(r => { const m = window.DF && DF.map && DF.map.instance; if (!m) return r(); const done = () => requestAnimationFrame(() => r());
   if (m.loaded() && !m.isMoving()) return done(); m.once('idle', done); setTimeout(r, t || 8000); }), ms);
 const raf2 = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-const cardGone = page => page.evaluate(async () => { const c = DF.$('#card'); DF.map.select([]); c.classList.remove('open'); await Promise.all(c.getAnimations().map(a => a.finished.catch(() => 0))); await new Promise(r => requestAnimationFrame(r)); });
+const cardGone = page => page.evaluate(async () => { const c = DF.$('#card'); DF.map.select([]); if (DF.card && DF.card.close) DF.card.close(); else { c.classList.remove('open', 'expanded'); c.classList.add('peek'); } await Promise.all(c.getAnimations().map(a => a.finished.catch(() => 0))); await new Promise(r => requestAnimationFrame(r)); });
+const expandCard = page => page.evaluate(() => DF.card && DF.card.expand && DF.card.expand());
 // quiet: nothing left in flight (pin reveal timers, auto-next, camera moves, tile loads, CSS animations) → two frames. Polls state, never sleeps a fixed time.
 const quiet = page => page.evaluate(async () => { const busy = () => { const m = DF.map && DF.map.instance; return (DF.map && DF.map.revealPending && DF.map.revealPending()) || (DF.card && DF.card.advancePending && DF.card.advancePending()) || (m && (m.isMoving() || !m.loaded())) || document.getAnimations().some(a => a.playState === 'running'); };
   for (let i = 0; i < 80; i++) { if (!busy()) { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); if (!busy()) return; } await new Promise(r => setTimeout(r, 40)); } });
 const until = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms || 4000 }).then(() => true, () => false);
-module.exports = { quiet, idle, raf2, cardGone, until, start, settle, visual, signIn, flush, pickDoor, tab, ok, SITE, SHOTS };
+module.exports = { quiet, idle, raf2, cardGone, expandCard, until, start, settle, visual, signIn, flush, pickDoor, tab, ok, SITE, SHOTS };

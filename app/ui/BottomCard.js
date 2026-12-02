@@ -70,12 +70,39 @@
     $('#more-row').hidden = true; $('#more-btn').setAttribute('aria-expanded', 'false');
     DF.bus.emit('card:painted', r);                                       // CardPlus: stepper, Call / Text, nav, scoreboard
   }
+  function setMode(mode) {
+    const el = $('#card'); if (!el) return;
+    el.classList.toggle('open', mode !== 'closed');
+    el.classList.toggle('peek', mode === 'peek' || mode === 'closed');
+    el.classList.toggle('expanded', mode === 'expanded');
+    const more = $('#card-more');
+    if (more) { more.textContent = mode === 'expanded' ? 'Show less' : 'Show more'; more.setAttribute('aria-expanded', String(mode === 'expanded')); }
+    const id = current; if (id && DF.map.reveal && mode !== 'closed') setTimeout(() => DF.map.reveal(id), 180);
+  }
   function open(id) {
     const t0 = performance.now(), r = DF.sync.get(id); if (!r) return;
-    clearTimeout(advT); advT = 0; current = id; paintCard(r); $('#card').classList.add('open');
+    clearTimeout(advT); advT = 0; current = id; paintCard(r); setMode('peek');
     DF.lastCardMs = performance.now() - t0;
   }
-  function close() { $('#card').classList.remove('open'); current = null; }
+  function close() { setMode('closed'); current = null; }
+  function expand() { if (current) setMode('expanded'); }
+  function collapse() { if (current) setMode('peek'); }
+  function bindSwipe() {
+    const el = $('#card'); if (!el) return;
+    let y0 = 0, tracking = false;
+    el.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1 || !el.classList.contains('open')) return;
+      if (!e.target.closest('.grab, .card-head, .card-more, #card-address, #card-name') && el.scrollTop > 0) return;
+      y0 = e.touches[0].clientY; tracking = true;
+    }, { passive: true });
+    el.addEventListener('touchend', e => {
+      if (!tracking) return; tracking = false;
+      const dy = ((e.changedTouches[0] || {}).clientY || y0) - y0;
+      if (dy < -40) expand();
+      else if (dy > 40 && el.classList.contains('expanded')) collapse();
+      else if (dy > 56) { close(); DF.map.select([]); DF.bus.emit('map:blank'); }
+    }, { passive: true });
+  }
   const autoNext = () => DF.store.get('auto_next', DF.cfg.FEATURES.autoNext) !== false;
   let advT = 0;                                                            // pending auto-next; any new tap or door pick cancels it
   function advance(id) { clearTimeout(advT); advT = 0; if (autoNext() && current === id) advT = setTimeout(() => { advT = 0; if (current === id && DF.cardplus) DF.cardplus.next({ auto: true }); }, DF.cfg.NEXT_DELAY_MS); }
@@ -154,6 +181,8 @@
   function init() {
     buildMenu(); buildForms();
     $('#card-close').addEventListener('click', () => { close(); DF.map.select([]); });
+    $('#card-more').addEventListener('click', () => { if ($('#card').classList.contains('expanded')) collapse(); else expand(); });
+    bindSwipe();
     $('#card-details').addEventListener('click', () => { if (!current) return; DF.openModal('details'); renderDetails('info'); });
     $('#card-appt-btn').addEventListener('click', () => openAppt('appointment'));
     $('#card-note-form').addEventListener('submit', e => { e.preventDefault(); saveNote($('#card-note').value); $('#card-note').value = ''; });
@@ -168,5 +197,5 @@
       $('#sync-queue').textContent = n ? String(n) : ''; DF.syncLabel = s; });
   }
 
-  DF.card = { init, open, close, flip, dispose, nextNH, buildMenu, saveNote, renderDetails, haversine, current: () => current, advancePending: () => !!advT, lastGps: null };
+  DF.card = { init, open, close, expand, collapse, flip, dispose, nextNH, buildMenu, saveNote, renderDetails, haversine, current: () => current, advancePending: () => !!advT, lastGps: null };
 })();

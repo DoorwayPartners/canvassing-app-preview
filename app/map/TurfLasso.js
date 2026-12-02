@@ -83,6 +83,7 @@
   const outline = poly => draw(poly && poly.length > 2 ? poly.concat([poly[0]]) : []);   // temporary black outline: gone on Assign / Clear
   function open(poly) {
     shape = poly; outline(poly); ids = DF.tools.pointsIn(poly); DF.map.select(ids);
+    if (DF.bulk) { DF.bulk.open(ids, poly); return ids; }                 // v3.2: the bulk-actions sheet (ui/LassoActions.js); the old summary sheet below is the fallback
     $('#ts-rep').innerHTML = DF.roster.all().filter(r => r.role !== 'Owner').map(r => '<option value="' + DF.esc(r.id) + '">' + DF.esc(r.name) + '</option>').join('') + '<option value="">Unassign</option>';
     render(); DF.openModal('turf-sheet');
     return ids;

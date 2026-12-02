@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Canvassing App — the one command for every change.
 #   bash tools/ship.sh build     brand files + server bundle + version stamp (+ fast scan)
-#   bash tools/ship.sh test      build, then ALL checks in parallel: scan, 3 server suites, 4 mobile browser specs
+#   bash tools/ship.sh test      build, then ALL checks in parallel: scan, server + map-helper suites, mobile browser specs (incl. map layers), then map speed alone
 #   bash tools/ship.sh preview   = bash tools/deploy.sh "msg": scan (fail closed) + test + publish to the preview repo; every deploy is a git tag
 #   bash tools/ship.sh prod      NOT wired: needs the owner's yes (own Apps Script deploy + host). Prints the checklist.
 # Brand: edit app/brand/brands.js (or `--brand summit`), then run any of the above.
@@ -24,21 +24,44 @@ build() {
 }
 tests() {
   mkdir -p test-logs; local pids=() names=() rc=0
-  run() { local n="$1"; shift; ( "$@" > "test-logs/$n.log" 2>&1 ) & pids+=($!); names+=("$n"); }
+  local T0=$(date +%s); rm -f test-logs/timing.tsv
+  export CA_GEO_FIX="$PWD/test-logs/geo-fixtures"; node tools/make_geo_test_csvs.js > /dev/null   # fake importer CSVs are generated per run from the demo doors (not published)
+  # each spec is timed (seconds) so the self-audit below can flag slow ones; stand-in map tiles are the default (CA_REAL_TILES=1 opts in)
+  run() { local n="$1"; shift; ( local s=$(date +%s); "$@" > "test-logs/$n.log" 2>&1; local r=$?; printf '%s\t%s\t%s\n' "$n" "$(( $(date +%s) - s ))" "$r" >> test-logs/timing.tsv; exit $r ) & pids+=($!); names+=("$n"); }
   run api        node tests/test_canvass_api.js
   run api_core   node tests/test_field_api.js
   run api_v122   node tests/test_field_api_v122.js
   run demo_doors node tests/test_demo_doors.js
+  run geo_import node tests/test_geo_import.js
   run e2e_door   node tests/e2e/door_flow.js
   run e2e_csv    node tests/e2e/csv_export.js
   run e2e_board  node tests/e2e/leaderboard.js
   run e2e_brand  node tests/e2e/branding.js
   run e2e_map0   node tests/e2e/map_p0.js
   run e2e_map0b  node tests/e2e/map_p0b.js
-  for i in "${!pids[@]}"; do
+  run e2e_status node tests/e2e/door_status.js
+  run e2e_lasso  node tests/e2e/lasso_bulk.js
+  run e2e_quick  node tests/e2e/quick_add.js
+  run e2e_geo    node tests/e2e/geo_import.js
+  run e2e_csvst  node tests/e2e/csv_status.js
+  # tests/e2e/tiles_smoke.js (real Esri tiles) runs only against the live URL after a deploy: CA_LIVE_URL=… node tests/e2e/tiles_smoke.js
+  run map_geo    node tests/test_map_layers.js
+  run e2e_layers node tests/e2e/map_layers.js
+  report() { for i in "${!pids[@]}"; do
     if wait "${pids[$i]}"; then echo "  PASS ${names[$i]}  $(tail -1 "test-logs/${names[$i]}.log")"; else rc=1; echo "  FAIL ${names[$i]}  (test-logs/${names[$i]}.log)"; grep -E '✗' "test-logs/${names[$i]}.log" | head -8 || tail -5 "test-logs/${names[$i]}.log"; fi
-  done
+  done; pids=(); names=(); }
+  report
+  run e2e_perf   node tests/e2e/map_perf.js     # map speed (tile counts, clusters, 3,000-pin FPS) runs alone: frame times need a quiet CPU
+  report
+  audit $(( $(date +%s) - T0 ))
   return $rc
+}
+# self-audit: wall time of the whole suite + any spec over SLOW_SPEC_S (60) seconds; appended to test-logs/audit.log (deploy.sh adds the deploy time)
+audit() {
+  local wall="$1" lim="${SLOW_SPEC_S:-60}" slow; slow=$(awk -F'\t' -v l="$lim" '$2 > l { printf "%s(%ss) ", $1, $2 }' test-logs/timing.tsv 2>/dev/null)
+  echo "  AUDIT ship.sh test wall ${wall}s · specs over ${lim}s: ${slow:-none}"
+  printf '%s\ttest_wall=%ss\tslow=%s\n' "$(date '+%F %T %Z')" "$wall" "${slow:-none}" >> test-logs/audit.log
+  sort -t$'\t' -k2 -nr test-logs/timing.tsv | head -5 | awk -F'\t' '{ printf "    slowest: %s %ss\n", $1, $2 }'
 }
 case "$CMD" in
   build) build ;;

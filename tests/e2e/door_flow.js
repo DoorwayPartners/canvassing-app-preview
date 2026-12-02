@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// e2e · rep door flow on a phone: sign in (fake rep), 6 big buttons + More, 1 tap = status + auto-advance, Not Home counts NH1 → NH2 → NH3,
+// e2e · rep door flow on a phone: sign in (fake rep), 5 big buttons + grouped More outcomes, 1 tap = status + auto-advance, Not Home counts NH1 → NH2 → NH3,
 // Undo, Sold form → advance, Auto-next off stays put, Lock north stops rotate / tilt (and survives a reload), every tap reaches the (demo) server.
 const H = require('./harness.js');
 (async () => {
@@ -7,12 +7,12 @@ const H = require('./harness.js');
   await t.shot('01-sign-in.png');
   await H.signIn(p, 'agent-1', '111111');
   ok(await p.evaluate(() => DF.auth.id === 'agent-1' && DF.sync.all().length === 30), 'Avery Rep signed in with PIN; sees only the 30 doors assigned to them');
-  await p.waitForTimeout(800); await t.shot('01b-map-demo-pins.png');
+  await H.quiet(p); await t.shot('01b-map-demo-pins.png');
   const d1 = await p.evaluate(() => DF.sync.all().find(r => r.luid === 'DEMO000001').lead_id);
-  await p.evaluate(id => { DF.map.jumpTo(id); }, d1); await p.waitForTimeout(900);
+  await p.evaluate(id => { DF.map.jumpTo(id); }, d1); await H.quiet(p);
   await H.pickDoor(p, d1); await p.waitForSelector('#card.open');
-  const btns = await p.$$eval('#lead-menu > .dispo[data-code]', b => b.map(x => x.dataset.code));
-  ok(btns.join() === 'NH,GB,P_GB,NI,APPT,SOLD' && await p.isVisible('#more-btn'), '6 big status buttons + More on the door card', btns);
+  const btns = await p.$$eval('#lead-menu .top5 > .dispo[data-code]', b => b.map(x => x.dataset.code));
+  ok(btns.join() === 'NH,NI,GB,APPT,SOLD' && await p.isVisible('#more-btn'), '5 big colour buttons (Not Home, Not Interested, Go Back, Appointment Set, Fiber Slap!) + More outcomes on the door card', btns);
   ok(await p.evaluate(() => { const r = DF.$('#lead-menu [data-code="NH"]').getBoundingClientRect(); return r.height >= 56 && r.width >= 100; }), 'buttons are thumb-size (≥ 56 px tall)');
   await t.shot('02-door-card.png');
   // 1 tap → NH1 + auto-advance
@@ -24,7 +24,7 @@ const H = require('./harness.js');
   await t.shot('03-after-tap-auto-next.png');
   // NH counter
   for (const want of ['NH2', 'NH3']) { await H.pickDoor(p, d1); await p.click('#lead-menu [data-code="NH"]'); ok(await p.evaluate(id => DF.sync.get(id).status_code, d1) === want, 'Not Home again → ' + want); }
-  await H.pickDoor(p, d1); await p.waitForTimeout(100);
+  await H.pickDoor(p, d1); await H.quiet(p);
   ok((await p.textContent('#lead-menu [data-code="NH"] span')).includes('3'), 'the Not Home button shows the current count', await p.textContent('#lead-menu [data-code="NH"] span'));
   // Undo
   const d2 = nextId; await H.pickDoor(p, d2); await p.click('#lead-menu [data-code="NI"]');
@@ -41,7 +41,7 @@ const H = require('./harness.js');
   // auto-next off
   await p.click('#me-name'); await p.waitForSelector('#modal-me.open'); await t.shot('05-me-sheet.png');
   await p.uncheck('#me-auto'); await p.click('#modal-me [data-close="modal-me"]');
-  const d3 = await p.evaluate(() => DF.card.current()); await p.click('#lead-menu [data-code="GB"]'); await p.waitForTimeout(900);
+  const d3 = await p.evaluate(() => DF.card.current()); await p.click('#lead-menu [data-code="GB"]'); await H.quiet(p);
   ok(await p.evaluate(id => DF.card.current() === id && DF.sync.get(id).status_code === 'GB', d3), 'Auto-next off: the card stays on the door');
   // lock north
   await p.click('#me-name'); await p.check('#me-lock'); await p.click('#modal-me [data-close="modal-me"]');

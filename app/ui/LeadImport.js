@@ -73,7 +73,7 @@
   function statusFrom(v) {          // code, short label or label ("Not Interested") -> code; Tool #1 lead_type handled by OfflineSync
     const t = String(v || '').trim(); if (!t) return 'NEW';
     const hit = DF.sync.STATUS.find(s => [s.code, s.short, s.label].some(x => x.toLowerCase() === t.toLowerCase()));
-    return hit ? hit.code : DF.sync.statusCode(t);
+    return hit ? hit.code : (window.CA_CSV && window.CA_CSV.statusAlias(t)) || DF.sync.statusCode(t);   // Doorway file statuses (Prospects, Wireless Likely / Maybe) -> New
   }
   const turfStamp = name => 'IMP-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + String(name || 'CSV').replace(/\.[^.]+$/, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
 
@@ -96,12 +96,15 @@
     const notes = [raw.rep_note, raw._business ? 'Business: ' + raw._business : ''].filter(Boolean).join(' · ');
     const appt = parseDate(raw.appt_at), created = parseDate(raw._created);
     if (!raw.luid) { const m = String(raw.rep_note || '').match(/\bLUID[:#\s]*([A-Z0-9]{6,})/i); if (m) raw = Object.assign({}, raw, { luid: m[1].toUpperCase() }); }
+    if (window.CA_CSV && window.CA_CSV.statusAlias(raw.status_code)) raw = Object.assign({}, raw, { _extra: Object.assign({}, raw._extra, { 'CSV Status': raw.status_code }) });
     const id = DF.sync.leadId(raw.address, raw.apt, String(raw.zip || '').replace(/\D/g, '').slice(0, 5).padStart(raw.zip ? 5 : 0, '0')), cur = DF.sync.get(id);
     const rr = DF.roster.get(raw.assigned_rep_email) || DF.roster.get(raw._rep_name);
     const lead = DF.sync.normalize(Object.assign({}, raw, { org_id: raw.org_id || DF.cfg.ORG_ID, turf_id: raw.turf_id || (cur ? cur.turf_id : turf), status_code: statusFrom(raw.status_code),
       assigned_rep_email: rr ? rr.id : raw.assigned_rep_email || '', rep_note: notes, appt_at: appt || '', created_at: created || '', updated_at: '', extra: raw._extra }));
+    const g = DF.geoimport ? DF.geoimport.apply(raw, lead) : null;          // address-first import (import/GeoBridge.js): may place / correct / flag the pin
     if (!raw.address && !hasXY) errs.push('missing Address and Latitude/Longitude');
-    else if (!hasXY) errs.push('needs Latitude/Longitude to place the pin (no free geocoder)');
+    else if (!hasXY && g && g.error) errs.push(g.error);
+    else if (!hasXY && !g) errs.push('needs Latitude/Longitude to place the pin (no free geocoder)');
     else if (!isFinite(lead.lat) || !isFinite(lead.lng) || Math.abs(lead.lat) > 90 || Math.abs(lead.lng) > 180 || (lead.lat === 0 && lead.lng === 0)) errs.push('invalid coordinates');
     // v1.1.1: Assigned to (email) is never a reason to reject; blank = Unassigned, unknown/external emails are kept as-is
     if (lt) errs.push('DNC is never imported');
@@ -112,7 +115,7 @@
     if (created === null) errs.push('bad Date Created');
     if (!errs.length && seen[lead.lead_id]) errs.push('duplicate of line ' + seen[lead.lead_id]);
     if (!errs.length) seen[lead.lead_id] = line;
-    return { line, lead, raw, errors: errs, ok: !errs.length, exists: !!DF.sync.get(lead.lead_id), rep_name: raw._rep_name || '', created: created || '' };
+    return { line, lead, raw, errors: errs, ok: !errs.length, exists: !!DF.sync.get(lead.lead_id), rep_name: raw._rep_name || '', created: created || '', geo: g ? g.info : null };
   }
 
   // ---- preview grid ----
@@ -129,9 +132,10 @@
     renderMap();
     $('#pv-missing').textContent = pending.missing.length ? 'Missing columns: ' + pending.missing.join(', ') : '';
     $('#pv-body').innerHTML = show.slice(0, 500).map(r => '<tr class="' + (r.ok ? 'ok' : 'bad') + '" data-line="' + r.line + '"><td>' + r.line + '</td><td>' + (r.ok ? (r.exists ? (dup === 'skip' ? 'skip' : 'update') : 'new') : '✕') +
-      '</td><td class="issues">' + DF.esc(r.errors.join('; ')) + '</td><td>' + DF.esc(r.raw.address || '') + (r.raw.apt ? ' ' + DF.esc(r.raw.apt) : '') + '<small>' + DF.esc([r.raw.city, r.raw.state, r.raw.zip].filter(Boolean).join(' ')) + '</small></td><td>' +
+      '</td><td class="issues">' + DF.esc(r.errors.join('; ')) + (DF.geoimport ? DF.geoimport.badge(r) : '') + '</td><td>' + DF.esc(r.raw.address || '') + (r.raw.apt ? ' ' + DF.esc(r.raw.apt) : '') + '<small>' + DF.esc([r.raw.city, r.raw.state, r.raw.zip].filter(Boolean).join(' ')) + '</small></td><td>' +
       DF.esc(r.lead.pack_id || '') + (r.lead.luid ? '<small>' + DF.esc(r.lead.luid) + '</small>' : '') + '</td><td>' + DF.esc(r.lead.assigned_rep_email ? DF.roster.name(r.lead.assigned_rep_email) : 'Unassigned' + (r.rep_name ? ' (' + r.rep_name + ')' : '')) +
       '</td></tr>').join('') + (show.length > 500 ? '<tr><td colspan="6">First 500 of ' + show.length + ' rows shown</td></tr>' : '');
+    DF.bus.emit('import:rendered', pending);
     return { all: all.length, valid: ok.length, invalid: bad.length, shown: Math.min(show.length, 500) };
   }
   // ---- 1 · Columns: what each column in the file goes to; change one → the whole file is re-checked ----
@@ -157,7 +161,9 @@
   }
   async function preview(text, filename) {
     if (!DF.isManager()) { DF.toast('Owner / Manager only'); return null; }
+    if (DF.geoimport) DF.geoimport.reset();
     pending = analyze(text, filename); filter = 'all';
+    if (DF.geoimport && await DF.geoimport.run(pending)) pending = analyze(text, filename);   // look the addresses up, then re-check every row against them
     $('#pv-assign').innerHTML = '<option value="">Assign Unassigned rows to…</option>' + reps().map(r => '<option value="' + DF.esc(r.key) + '">' + DF.esc(r.name) + '</option>').join('');
     return renderPreview();
   }
@@ -166,13 +172,14 @@
     const ok = pending.rows.filter(r => r.ok), id = 'imp-' + Date.now().toString(36), dup = $('#pv-dup').value === 'skip' ? 'skip' : 'update';
     const rep = await DF.sync.importRows(ok.map(r => Object.assign({}, r.lead, { updated_at: '', campaign: r.raw.campaign || DF.cfg.DEFAULT_CAMPAIGN })), { source: 'csv', dup, push: true, importId: id });
     const rec = { id, status: rep.rejected.length ? 'Failed rows' : pending.rows.length > ok.length ? 'Completed with errors' : 'Completed', created: new Date().toISOString(),
-      file: pending.filename, by: DF.auth.id, valid: ok.length, submitted: pending.rows.length, processed: rep.added + rep.updated, added: rep.added, updated: rep.updated, skipped: rep.skipped, ids: rep.ids, updatedIds: rep.updatedIds };
+      file: pending.filename, by: DF.auth.id, valid: ok.length, submitted: pending.rows.length, processed: rep.added + rep.updated, added: rep.added, updated: rep.updated, skipped: rep.skipped, ids: rep.ids, updatedIds: rep.updatedIds, geo: DF.geoimport ? DF.geoimport.summary(ok) : null };
     await DF.sync.setMeta('imp_before_' + id, rep.before);
     await DF.sync.setMeta('imports', [rec].concat(history()).slice(0, 200));
     DF.sync.flush();
     $('#import-report').textContent = rec.file + ': ' + rep.added + ' added · ' + rep.updated + ' updated · ' + rep.skipped + ' skipped · ' + (rec.submitted - rec.valid) + ' with problems not imported';
     $('#import-report').insertAdjacentHTML('beforeend', ' <button type="button" class="btn" id="imp-undo-now">Undo import</button>');
     $('#imp-undo-now').addEventListener('click', () => undoImport(0));
+    if (DF.geoimport) { DF.geoimport.reset(); $('#import-report').insertAdjacentHTML('beforeend', DF.geoimport.reportHtml(rec.geo)); }
     pending = null; renderPreview(); renderHistory();
     DF.toast(rec.processed + ' pins on the map');
     return rec;
@@ -249,7 +256,7 @@
     DF.$$('.pv-tab').forEach(t => t.addEventListener('click', () => { filter = t.dataset.filter; renderPreview(); }));
     $('#pv-assign').addEventListener('change', e => assignBlanks(e.target.value));
     $('#pv-submit').addEventListener('click', submit);
-    $('#pv-cancel').addEventListener('click', () => { pending = null; renderPreview(); });
+    $('#pv-cancel').addEventListener('click', () => { pending = null; if (DF.geoimport) DF.geoimport.reset(); renderPreview(); });
     $('#pv-dup').addEventListener('change', renderPreview);
     $('#clear-turf').addEventListener('click', clearTurf);
     DF.bus.on('tab:changed', t => { if (t === 'admin') renderHistory(); });

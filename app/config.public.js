@@ -6,7 +6,7 @@ window.DF_CONFIG = (function () {
   ENV_KEYS.forEach(k => { if (typeof src[k] === 'string') env[k] = src[k]; });   // whitelist: config.env.js can never inject a roster
   try { if (env.API_URL) localStorage.setItem('df.env_api', env.API_URL); else { const last = localStorage.getItem('df.env_api'); if (/^https:\/\//.test(last || '')) env.API_URL = last; } } catch (e) { /* private mode */ }
   return Object.assign({
-  VERSION: '3.1.0',
+  VERSION: '3.2.0',
   ORG_ID: 'default',
   DB_NAME: 'canvassing_app',     // IndexedDB name on the phone
   API_URL: '',                 // stays blank here: the Sync URL lives in config.env.js ('demo' = the in-browser preview backend with fake data)
@@ -19,9 +19,14 @@ window.DF_CONFIG = (function () {
   FLUSH_EVERY_MS: 120000,      // batched background sync (also on screen-off / app-hide and every app open)
   UNDO_MS: 5000,
   NEXT_DELAY_MS: 450,          // auto-next: pause after a status before the next door opens
-  // ---- the door card: 6 big buttons (NH = Not Home, counts up NH1 → NH2 → NH3 on its own) + More ----
-  BUTTONS: ['NH', 'GB', 'P_GB', 'NI', 'APPT', 'SOLD'],
-  MORE: ['PVL', 'NEW'],
+  // ---- the door card: 5 big buttons (NH = Not Home, counts up NH1 → NH2 → NH3 on its own) + grouped More outcomes ----
+  BUTTONS: ['NH', 'NI', 'GB', 'APPT', 'SOLD'],     // v3.2: the top 5 outcomes = the big colour grid (Not Home, Not Interested, Go Back, Appointment Set, Fiber Slap!)
+  GROUPS: [                                         // everything else, grouped under "More outcomes" (codes: core/StatusSet.js)
+    { key: 'nocontact', label: 'No Contact', codes: ['CELL', 'PVL', 'APPT_MISS'] },
+    { key: 'pitched', label: 'Pitched', codes: ['P_GB', 'WRL', 'WRM'] },
+    { key: 'closed', label: 'Closed', codes: ['CST', 'WCUST', 'CDSL', 'NQ'] },
+    { key: 'other', label: 'Other', codes: ['NEW', 'CCI', 'NREL', 'EREL'] }
+  ],
   FEATURES: { autoNext: true, lockNorth: true, routes: true, pinEditor: true, export: true, connect: true },
   CAMPAIGNS: ['Leads'],        // one list in the stripped app (the field stays on every lead for later multi-list use)
   DEFAULT_CAMPAIGN: 'Leads',

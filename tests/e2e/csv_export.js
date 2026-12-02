@@ -57,7 +57,7 @@ const csvFor = d1 => ['Street,Unit,City,State,Zip,Lat,Lon,Pack_ID,Notes,Gate Cod
   await p.selectOption('#ex-range', 'all'); await p.selectOption('#ex-pack', 'DEMO-PACK-1');
   const cnt = await p.textContent('#ex-count'); await t.shot('09-export-sheet.png');
   const doors = await grab(), dl = doors.text.split('\r\n').filter(Boolean);
-  ok(doors.text.charCodeAt(0) === 0xFEFF && dl[0].includes('lead_id,pack_id,luid') && dl.length - 1 === parseInt(cnt, 10) && dl.length - 1 === 20, 'Doors CSV: BOM, header, 20 rows = the filter (pack 1)', { cnt, rows: dl.length - 1, head: dl[0].slice(0, 80) });
+  ok(doors.text.charCodeAt(0) === 0xFEFF && dl[0].includes('lead_id,pack_id,luid') && dl.length - 1 === parseInt(cnt, 10) && dl.length - 1 === 25, 'Doors CSV: BOM, header, 25 rows = the filter (pack 1)', { cnt, rows: dl.length - 1, head: dl[0].slice(0, 80) });
   ok(/"=""DEMO\d{6}"""/.test(dl[1]) && /"=""800(13|15|16)"""/.test(dl[1]) && dl[0].includes('first_knock_local,last_knock_local,last_knock_iso,knock_count'), 'LUID + zip + phone kept as text for Excel; knock times local + ISO', dl[1].slice(0, 160));
   await p.click('.ex-seg [data-ex="activity"]');
   await p.selectOption('#ex-pack', '');

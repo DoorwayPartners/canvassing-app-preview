@@ -47,6 +47,7 @@
   const nextNH = cur => NH[Math.min(2, NH.indexOf(cur) + 1)];
   const btn = (code, label, icon, cls) => '<button type="button" class="dispo big ' + (cls || '') + ' dispo-' + (code === 'NH' ? 'NH1' : code) + '" data-code="' + code + '"><i>' + DF.esc(icon) + '</i><span>' + DF.esc(label) + '</span></button>';
   function buildMenu() {
+    if (DF.doorgrid) return DF.doorgrid.build(flip);                                 // v3.2: big colour grid for the top 5 + grouped "More outcomes" (ui/DoorGrid.js)
     const lab = c => c === 'NH' ? ['Not Home', '?'] : [st(c).label, st(c).icon];
     $('#lead-menu').innerHTML = DF.cfg.BUTTONS.map(c => btn(c, lab(c)[0], lab(c)[1])).join('') +
       '<button type="button" class="dispo big more-btn" id="more-btn" aria-expanded="false"><i>⋯</i><span>More</span></button>' +
@@ -66,18 +67,18 @@
     $('#card-intel').textContent = r.turf_intel_note || '';
     DF.$$('#lead-menu .dispo[data-code]').forEach(b => b.classList.toggle('on', b.dataset.code === r.status_code || (b.dataset.code === 'NH' && NH.includes(r.status_code))));
     const nh = DF.$('#lead-menu .dispo[data-code="NH"] span'); if (nh) nh.textContent = NH.includes(r.status_code) ? st(r.status_code).label : 'Not Home';
-    $('#more-row').hidden = true;
+    $('#more-row').hidden = true; $('#more-btn').setAttribute('aria-expanded', 'false');
     DF.bus.emit('card:painted', r);                                       // CardPlus: stepper, Call / Text, nav, scoreboard
   }
   function open(id) {
     const t0 = performance.now(), r = DF.sync.get(id); if (!r) return;
-    clearTimeout(advT); current = id; paintCard(r); $('#card').classList.add('open');
+    clearTimeout(advT); advT = 0; current = id; paintCard(r); $('#card').classList.add('open');
     DF.lastCardMs = performance.now() - t0;
   }
   function close() { $('#card').classList.remove('open'); current = null; }
   const autoNext = () => DF.store.get('auto_next', DF.cfg.FEATURES.autoNext) !== false;
   let advT = 0;                                                            // pending auto-next; any new tap or door pick cancels it
-  function advance(id) { clearTimeout(advT); if (autoNext() && current === id) advT = setTimeout(() => { if (current === id && DF.cardplus) DF.cardplus.next({ auto: true }); }, DF.cfg.NEXT_DELAY_MS); }
+  function advance(id) { clearTimeout(advT); advT = 0; if (autoNext() && current === id) advT = setTimeout(() => { advT = 0; if (current === id && DF.cardplus) DF.cardplus.next({ auto: true }); }, DF.cfg.NEXT_DELAY_MS); }
   function flip(code) {
     if (!current) return null;
     const id = current; if (code === 'NH') code = nextNH(DF.sync.get(id).status_code);
@@ -123,7 +124,7 @@
     const gps = e.type === 'status' ? (f ? (f.gps === 'ok' ? ' · 📍 ' + f.ft + ' ft from pin (±' + f.acc_ft + ' ft' + (f.fix === 'cached' ? ', cached fix ' + f.age_s + ' s old' : '') + ')' : ' · 📍 no GPS fix') : FIELD.includes(e.source) ? ' · 📍 locating…' : ' · ' + (e.source || 'bulk')) : '';
     const what = e.type === 'status' ? st(e.from).short + ' → ' + st(e.to).short : e.type === 'undo' ? 'Undo' + (e.to ? ' → ' + st(e.to).short : '')
       : e.type === 'assign' ? 'Assigned ' + DF.roster.name(e.prev_rep) + ' → ' + DF.roster.name(e.patch.assigned_rep_email) : e.type === 'appt' ? (e.kind === 'callback' ? 'Callback ' : 'Appointment ') + DF.fmtTime(e.patch.appt_at)
-      : e.type === 'sold_form' ? 'SOLD order captured' : e.type === 'note' ? 'Note added' : e.type === 'create' ? 'Pin dropped (' + (e.how || 'map') + ')' : e.type === 'delete' ? 'Deleted' : e.type;
+      : e.type === 'sold_form' ? 'SOLD order captured' : e.type === 'note' ? 'Note added' : e.type === 'create' ? 'Pin dropped (' + (e.how || 'map') + ')' : e.type === 'delete' ? 'Deleted' : e.type === 'move_pin' ? (e.how === 'undo' ? 'Pin move undone' : 'Pin moved ' + Math.round(e.moved_m || 0) + ' m (' + (e.how === 'address' ? 'to the address point' : 'by hand') + ')') : e.type;
     const badge = (e.type === 'status' || e.type === 'undo') && e.to ? '<span class="status-chip chip-' + DF.esc(e.to) + '">' + DF.esc(st(e.to).short) + '</span> ' : e.type === 'note' ? '<span class="status-chip note-chip">Note</span> ' : '';
     return '<li class="h-' + DF.esc(e.type) + '"><time>' + DF.fmtTime(e.device_ts) + ' · ' + DF.esc(who) + ' · ' + DF.esc(e.campaign || '') + '</time><p>' + badge + DF.esc(e.type === 'note' ? e.text || '' : what + gps) + '</p></li>';
   }
@@ -167,5 +168,5 @@
       $('#sync-queue').textContent = n ? String(n) : ''; DF.syncLabel = s; });
   }
 
-  DF.card = { init, open, close, flip, dispose, nextNH, buildMenu, saveNote, renderDetails, haversine, current: () => current, lastGps: null };
+  DF.card = { init, open, close, flip, dispose, nextNH, buildMenu, saveNote, renderDetails, haversine, current: () => current, advancePending: () => !!advT, lastGps: null };
 })();

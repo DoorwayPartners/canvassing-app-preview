@@ -45,7 +45,7 @@
     b.classList.toggle('gps-follow', G.following); b.classList.toggle('gps-live', G.watching && !G.following); b.classList.toggle('active', G.following);
     b.setAttribute('aria-label', label); b.title = label;
   }
-  const fly = () => { if (!lastPos) return; DF.map.moved = true; DF.map.instance.flyTo({ center: lastPos, zoom: Math.max(DF.map.instance.getZoom(), 17), duration: 600 }); };
+  const fly = () => { if (!lastPos) return; DF.map.moved = true; if (DF.locate) return DF.locate.fly(lastPos); DF.map.instance.flyTo({ center: lastPos, zoom: Math.max(DF.map.instance.getZoom(), 17), duration: 600 }); };   // v3.2: smooth glide + 'Jump to turf' (map/LocateTurf.js)
   const center = () => { if (lastPos && G.following) DF.map.instance.easeTo({ center: lastPos, zoom: Math.max(DF.map.instance.getZoom(), 17), duration: 500 }); };
   function denied() { DF.toast(DENIED, null, null, 5000); G.following = false; watch(false); }
   function coarse() { G.coarse = true; if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; watch(true); } }   // unavailable / timeout → retry low accuracy

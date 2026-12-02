@@ -60,11 +60,11 @@
     el.hidden = !code || !DF.sync.BY_CODE[code]; if (el.hidden) return;
     const s = draft();
     DF.$('#ps-title').textContent = s.label;
-    DF.$('#ps-preview').src = pinUrl(s, '#ffffff');
-    DF.$('#ps-preview-rep').src = pinUrl(s, DF.auth.color || '#e31b23');
+    DF.$('#ps-preview').src = DF.pins.pinUrl(s, '#ffffff');
+    DF.$('#ps-preview-rep').src = DF.pins.pinUrl(s, DF.auth.color || '#e31b23');
     DF.$$('#ps-icons button').forEach(b => b.classList.toggle('on', b.dataset.icon === s.icon));
     DF.$$('#ps-swatches button').forEach(b => b.classList.toggle('on', b.dataset.color.toLowerCase() === String(s.color).toLowerCase()));
-    const pv = row() && DF.$('.pin-pv img', row()); if (pv) pv.src = pinUrl(s, '#ffffff');
+    const pv = row() && DF.$('.pin-pv img', row()); if (pv) pv.src = DF.pins.pinUrl(s, '#ffffff');
   }
   function open(c) { code = c; paint(); const el = DF.$('#pin-studio'); if (el && !el.hidden && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
   async function pick(field, value) {

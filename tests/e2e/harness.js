@@ -27,17 +27,21 @@ async function start(name, opts) {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const context = await browser.newContext(Object.assign({}, devices['iPhone 13'], { serviceWorkers: 'block', permissions: opts.noGeo ? [] : ['geolocation'], geolocation: { latitude: 39.6105, longitude: -104.7759 }, acceptDownloads: true }));
   if (!LIVE) await context.route('https://unpkg.com/maplibre-gl@4.7.1/dist/*', r => r.fulfill({ path: path.join(ML, path.basename(new URL(r.request().url()).pathname)) }));
-  const real = process.env.CA_REAL_TILES === '0' ? false : await reach();   // real imagery when the box is online, else a patterned stand-in tile (never blank)
+  const real = process.env.CA_REAL_TILES === '1' ? await reach() : false;   // stand-in tile by default (no network flakes); CA_REAL_TILES=1 = real Esri imagery (tiles_smoke.js, screenshots)
   console.log('  map tiles: ' + (real ? 'real (Esri)' : 'stand-in pattern'));
   if (!real) await context.route(/arcgisonline\.com|nationalmap\.gov|google\.com|openfreemap\.org|nominatim/, r => {   // CA_REAL_TILES=1: real map imagery for screenshots
     const u = r.request().url();
     if (/openfreemap\.org\/styles/.test(u)) return r.fulfill({ json: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eef0ea' } }] } });
+    if (/openfreemap\.org\/planet\/?(\?.*)?$/.test(u)) return r.fulfill({ json: { tilejson: '2.2.0', tiles: ['https://tiles.openfreemap.org/planet/stub/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14 }, headers: { 'access-control-allow-origin': '*' } });   // vector overlays: valid but empty
+    if (/openfreemap\.org\/.*\.pbf/.test(u)) return r.fulfill({ body: Buffer.alloc(0), contentType: 'application/x-protobuf', headers: { 'access-control-allow-origin': '*' } });
     if (/nominatim/.test(u)) return r.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*' } });
     return r.fulfill({ body: TILE, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } });
   });
   await context.addInitScript(OPT => { window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));
     if (!OPT.install && !localStorage.getItem('df.installDismissed')) localStorage.setItem('df.installDismissed', String(Date.now())); if (OPT.permState && navigator.permissions) { const q = navigator.permissions.query.bind(navigator.permissions); navigator.permissions.query = d => d && d.name === 'geolocation' ? Promise.resolve({ state: OPT.permState, onchange: null }) : q(d); }
     if (OPT.countGeo) { window.__geo = 0; ['getCurrentPosition', 'watchPosition'].forEach(k => { const o = navigator.geolocation[k].bind(navigator.geolocation); navigator.geolocation[k] = function () { window.__geo++; return o.apply(null, arguments); }; }); } }, { install: !!opts.install, countGeo: !!opts.countGeo, permState: opts.permState || '' });
+  // geocoders are never reached from a test (online or not): Nominatim + Census answer "nothing found" (specs that need a hit register their own route on the page)
+  await context.route(/nominatim\.openstreetmap\.org|geocoding\.geo\.census\.gov/, r => r.fulfill({ json: /\/reverse/.test(r.request().url()) ? { error: 'Unable to geocode' } : /census/.test(r.request().url()) ? { result: { addressMatches: [] } } : [], headers: { 'access-control-allow-origin': '*' } }));
   const page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(String(e && e.stack || e)));
   page.on('console', m => { if (m.type() === 'error' && !/favicon|404|net::ERR/.test(m.text())) errors.push('console: ' + m.text()); });
@@ -101,4 +105,13 @@ async function signIn(page, id, pin) {
 const flush = page => page.evaluate(async () => { for (let i = 0; i < 20 && (DF.sync.queueSize() || i === 0); i++) { await DF.sync.flush(); if (DF.sync.queueSize()) await new Promise(r => setTimeout(r, 250)); } return DF.sync.queueSize(); });   // until the outbox is empty
 const pickDoor = (page, id) => page.evaluate(i => DF.bus.emit('pin:selected', i), id);
 const tab = (page, name) => page.click('.tabs [data-tab="' + name + '"]');
-module.exports = { start, settle, visual, signIn, flush, pickDoor, tab, ok, SITE, SHOTS };
+// ---- event-based waits (no fixed sleeps): map idle, two animation frames, a finished card slide, a condition ----
+const idle = (page, ms) => page.evaluate(t => new Promise(r => { const m = window.DF && DF.map && DF.map.instance; if (!m) return r(); const done = () => requestAnimationFrame(() => r());
+  if (m.loaded() && !m.isMoving()) return done(); m.once('idle', done); setTimeout(r, t || 8000); }), ms);
+const raf2 = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+const cardGone = page => page.evaluate(async () => { const c = DF.$('#card'); DF.map.select([]); c.classList.remove('open'); await Promise.all(c.getAnimations().map(a => a.finished.catch(() => 0))); await new Promise(r => requestAnimationFrame(r)); });
+// quiet: nothing left in flight (pin reveal timers, auto-next, camera moves, tile loads, CSS animations) → two frames. Polls state, never sleeps a fixed time.
+const quiet = page => page.evaluate(async () => { const busy = () => { const m = DF.map && DF.map.instance; return (DF.map && DF.map.revealPending && DF.map.revealPending()) || (DF.card && DF.card.advancePending && DF.card.advancePending()) || (m && (m.isMoving() || !m.loaded())) || document.getAnimations().some(a => a.playState === 'running'); };
+  for (let i = 0; i < 80; i++) { if (!busy()) { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); if (!busy()) return; } await new Promise(r => setTimeout(r, 40)); } });
+const until = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms || 4000 }).then(() => true, () => false);
+module.exports = { quiet, idle, raf2, cardGone, until, start, settle, visual, signIn, flush, pickDoor, tab, ok, SITE, SHOTS };

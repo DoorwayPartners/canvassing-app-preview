@@ -6,7 +6,7 @@
   const DF = window.DF;
   if (!DF || DF.cfg.DEMO !== 'on' || !window.CA_GAS || !window.CA_SERVER_FACTORY || !window.CA_DEMO_DOORS) return;
   // Seed version: a phone that already holds an older fake data set (the v3.0 lattice) wipes it once and starts clean.
-  const SEED_V = '2';
+  const SEED_V = '4';
   if (localStorage.getItem('ca_demo_seed') !== SEED_V) {
     const had = Object.keys(localStorage).some(k => /^(ca_demo_db|df\.(user|session|campaign))/.test(k));
     localStorage.clear(); localStorage.setItem('ca_demo_seed', SEED_V);
@@ -34,10 +34,12 @@
     post({ session: own.session, events: [ev({ type: 'roster', roster: ROSTER.filter(r => r.id !== 'owner').map(r => Object.assign({}, r, { pin: DF.hash(r.id + ':' + PINS[r.id]), pin_digits: 6, pin_set_at: new Date().toISOString(), updated_at: new Date().toISOString() })) })] });
     const first = ['Alex', 'Jamie', 'Riley', 'Quinn', 'Taylor', 'Jordan', 'Casey', 'Morgan', 'Drew', 'Sky'];
     const doors = [];                                                                       // v3.1: PUBLIC address points on real rooftops (demo/doors.js); names, phones, emails are fake
+    const streets = [];                                                                      // v3.2: packs are geographic: one pack per street (P1 Yampa, P2 Alamo, P3 Walden), so every pack outline is one contiguous area and none overlap
     window.CA_DEMO_DOORS.rows.forEach((d, i) => {
-      const pack = 'DEMO-PACK-' + (i < 20 ? 1 : i < 40 ? 2 : 3), address = d[2] + ' ' + d[3], zip = d[4];
+      if (!streets.includes(d[3])) streets.push(d[3]);
+      const pack = 'DEMO-PACK-' + Math.min(3, streets.indexOf(d[3]) + 1), address = d[2] + ' ' + d[3], zip = d[4];
       doors.push({ lead_id: leadId(address, '', zip), address, city: window.CA_DEMO_DOORS.city, state: window.CA_DEMO_DOORS.state, zip,
-        lat: d[0], lng: d[1], status_code: 'NEW', first_name: first[i % 10], last_name: 'Sample',
+        lat: d[0], lng: d[1], status_code: (window.CA_DEMO_STATUSES || {})[i] || 'NEW', first_name: first[i % 10], last_name: 'Sample',
         phone: '303-555-' + String(1000 + i), assigned_rep_email: i < 30 ? 'agent-1' : i < 50 ? 'agent-2' : '', pack_id: pack, luid: 'DEMO' + String(i + 1).padStart(6, '0'), campaign: 'Leads', created_at: new Date(Date.now() - 6 * 864e5).toISOString() });
     });
     post({ session: own.session, events: doors.map(d => ev({ type: 'upsert', lead_id: d.lead_id, campaign: 'Leads', patch: d, source: 'csv' })) });

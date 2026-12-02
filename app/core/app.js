@@ -95,7 +95,7 @@
       catch (e) { console.error('[DF] fixture', e); }
     }
     await DF.signIn(await DF.takeInvite());
-    ['card', 'filters', 'list', 'board', 'lasso', 'imports', 'exporter', 'admin', 'adminRoster', 'connect', 'pins', 'pwa', 'cardplus', 'followups', 'me'].forEach(m => DF[m] && DF[m].init && DF[m].init());
+    ['card', 'filters', 'list', 'board', 'lasso', 'imports', 'exporter', 'admin', 'adminRoster', 'connect', 'pins', 'pwa', 'cardplus', 'followups', 'me', 'bulk', 'quickadd', 'toptabs'].forEach(m => DF[m] && DF[m].init && DF[m].init());
     DF.map.init('map');
     DF.tools.init();
     DF.sync.startAuto();

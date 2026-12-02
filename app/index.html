@@ -17,6 +17,9 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="styles-v2.css">
   <link rel="stylesheet" href="canvass.css">
+  <link rel="stylesheet" href="door.css">
+  <link rel="stylesheet" href="import/geo.css">
+  <link rel="stylesheet" href="map-layers.css">
   <link rel="stylesheet" href="brand/doorway/theme.css" id="brand-css">
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous" defer></script>
   <script src="brand/brands.js" defer></script>
@@ -27,16 +30,32 @@
   <script src="demo/gas_browser.js" defer></script>
   <script src="demo/server.bundle.js" defer></script>
   <script src="demo/doors.js" defer></script>
+  <script src="demo/demo_statuses.js" defer></script>
   <script src="demo/demo.js" defer></script>
+  <script src="core/StatusSet.js" defer></script>
+  <script src="import/GeoCore.js" defer></script>
+  <script src="import/Geocoders.js" defer></script>
+  <script src="import/CsvFormat.js" defer></script>
+  <script src="import/GeoImport.js" defer></script>
+  <script src="import/GeoBridge.js" defer></script>
   <script src="core/OfflineSync.js" defer></script>
   <script src="core/Auth.js" defer></script>
   <script src="map/MapEngine.js" defer></script>
   <script src="map/GpsTracker.js" defer></script>
   <script src="map/TurfLasso.js" defer></script>
   <script src="map/MapTools.js" defer></script>
+  <script src="ui/DoorGrid.js" defer></script>
+  <script src="map/MapGeo.js" defer></script>
+  <script src="map/MapLayers.js" defer></script>
+  <script src="map/MapClusters.js" defer></script>
+  <script src="map/LocateTurf.js" defer></script>
+  <script src="ui/MapFilterBar.js" defer></script>
   <script src="ui/BottomCard.js" defer></script>
   <script src="ui/FilterDrawer.js" defer></script>
   <script src="ui/LassoSheet.js" defer></script>
+  <script src="ui/LassoActions.js" defer></script>
+  <script src="ui/QuickAdd.js" defer></script>
+  <script src="ui/TopTabs.js" defer></script>
   <script src="ui/ListView.js" defer></script>
   <script src="ui/Leaderboard.js" defer></script>
   <script src="ui/LeadImport.js" defer></script>
@@ -45,9 +64,11 @@
   <script src="ui/AdminRoster.js" defer></script>
   <script src="ui/Connect.js" defer></script>
   <script src="map/PinStudio.js" defer></script>
+  <script src="map/PinDrop.js" defer></script>
   <script src="ui/CardPlus.js" defer></script>
   <script src="ui/FollowUps.js" defer></script>
   <script src="ui/MeSheet.js" defer></script>
+  <script src="import/GeoReview.js" defer></script>
   <script src="core/Pwa.js" defer></script>
 </head>
 <body>
@@ -60,18 +81,33 @@
     </header>
     <div id="ring-legend" class="ring-legend" hidden></div>
     <div id="turf-badge" class="turf-badge" hidden>👆 Draw turf with your finger</div>
-    <div id="basemap-menu" class="basemap-menu" role="menu"><button type="button" data-b="esri">Satellite</button><button type="button" data-b="osm">Street</button><button type="button" data-b="google">Google Hybrid</button></div>
+    <div id="basemap-menu" class="basemap-menu layers-sheet" role="menu" aria-label="Map layers">
+      <p class="ls-h">Map type</p>
+      <div class="ls-bases"><button type="button" data-b="esri" data-base="hybrid">Hybrid</button><button type="button" data-base="satellite">Satellite</button><button type="button" data-b="osm" data-base="street">Street</button><button type="button" data-b="google" data-base="google">Google Hybrid</button></div>
+      <div class="ls-toggles"><p class="ls-h">Layers</p>
+        <label class="ls-t"><input type="checkbox" id="lt-hn" data-layer="hn"><span>House numbers</span></label>
+        <label class="ls-t"><input type="checkbox" id="lt-bld" data-layer="bld"><span>Building outlines</span></label>
+        <label class="ls-t"><input type="checkbox" id="lt-adm" data-layer="adm"><span>State &amp; county lines</span></label>
+        <label class="ls-t"><input type="checkbox" id="lt-pack" data-layer="pack"><span>Pack outlines</span></label>
+        <label class="ls-t"><input type="checkbox" id="lt-comp" data-layer="comp"><span>Competitor fiber</span></label></div>
+    </div>
+    <div id="qf-bar" class="qf-bar" role="toolbar" aria-label="Quick filters"><button type="button" class="qf" id="qf-status" aria-expanded="false">Status ▾</button><button type="button" class="qf manager-only" id="qf-rep" aria-expanded="false">Rep ▾</button><button type="button" class="qf" id="qf-pack" aria-expanded="false">Pack ▾</button><button type="button" class="qf qf-clear" id="qf-clear" aria-label="Clear quick filters" hidden>✕</button></div>
+    <div id="qf-menu" class="qf-menu" role="menu" hidden></div>
+    <div id="map-legend" class="map-legend" aria-label="Legend" hidden></div>
     <div class="pills left">
       <button type="button" class="pill" id="pill-filter" aria-label="Filters">⚟<b id="filter-badge" class="badge" hidden></b></button>
       <button type="button" class="pill" id="pill-search" aria-label="Search">⌕</button>
       <button type="button" class="pill manager-only" id="pill-lasso" aria-label="Lasso area select">⬠</button>
     </div>
     <div class="pills right">
-      <button type="button" class="pill mode-pill" id="pill-layers" aria-label="Map type: Satellite or Street">Map ▾</button>
+      <button type="button" class="pill mode-pill" id="pill-layers" aria-label="Map type and layers">Map ▾</button>
       <button type="button" class="pill" id="pill-compass" aria-label="Compass: reset north">N</button>
       <button type="button" class="pill gps" id="pill-gps" aria-label="Recenter and follow me">◎</button>
+      <button type="button" class="pill add" id="pill-add" aria-label="Add a door at the crosshair" aria-pressed="false">＋</button>
     </div>
     <div id="search-bar" class="floatbar"><input id="search-input" type="search" placeholder="Search your doors" autocomplete="off"><button type="button" class="btn" id="search-geo" hidden>Search town / street ⌖</button><ul id="search-results"></ul></div>
+    <div id="xhair" class="xhair" hidden aria-hidden="true"><i></i></div>
+    <div id="xhair-bar" class="xhair-bar" hidden><button type="button" class="btn primary" id="xhair-drop">Drop pin here</button><button type="button" class="btn" id="xhair-cancel">Cancel</button></div>
     <button type="button" id="route-clear" class="route-clear" hidden>Route ✕</button>
     <div id="wheel" class="wheel" role="dialog" aria-label="Add door here"><div class="crosshair"></div><div class="wheel-title">Add door here</div><div id="wheel-items" class="wheel-items"></div><button type="button" class="x wheel-x" id="wheel-cancel" aria-label="Cancel">×</button></div>
 
@@ -195,6 +231,24 @@
   <div class="pv-actions"><select id="ls-target" aria-label="New status"></select><button type="button" class="btn" id="ls-apply">Change status</button></div>
   <h4>Route (up to 23 stops)</h4><button type="button" class="btn" id="ls-route-btn">Create route</button><div id="ls-route"></div>
   <div class="pv-actions"><button type="button" class="btn" id="ls-export">Export selected</button><button type="button" class="btn danger" id="ls-delete">Delete selected</button></div>
+</div></div>
+
+<div id="bulk-sheet" class="modal drawer sheet-modal" role="dialog" aria-label="Lasso actions"><div class="sheet bulk">
+  <div class="sheet-head"><h2 id="bk-title">0 doors selected</h2><button type="button" class="x" id="bk-close" aria-label="Close">×</button></div>
+  <p id="bk-reps" class="muted small"></p>
+  <ul id="bk-break" class="breakdown bk-break"></ul>
+  <div id="bk-actions" class="bk-actions" role="toolbar" aria-label="Lasso actions">
+    <button type="button" class="bk-act" data-act="assign" aria-pressed="false"><i>👤</i><span>Assign</span></button>
+    <button type="button" class="bk-act" data-act="status" aria-pressed="false"><i>🏷</i><span>Change Status</span></button>
+    <button type="button" class="bk-act" data-act="route" aria-pressed="false"><i>🚶</i><span>Create Route</span></button>
+    <button type="button" class="bk-act" data-act="lead" aria-pressed="false"><i>＋</i><span>Create Lead</span></button>
+    <button type="button" class="bk-act danger" data-act="delete" aria-pressed="false"><i>🗑</i><span>Delete</span></button>
+  </div>
+  <div id="bk-panel" class="bk-panel"></div>
+</div></div>
+<div id="bk-confirm" class="modal center" role="alertdialog" aria-label="Confirm delete"><div class="sheet compact">
+  <h2>Delete these doors?</h2><p id="bk-confirm-text" class="muted"></p>
+  <div class="pv-actions"><button type="button" class="btn" id="bk-confirm-no">Cancel</button><button type="button" class="btn danger" id="bk-confirm-yes">Delete</button></div>
 </div></div>
 
 <div id="turf-sheet" class="modal drawer" role="dialog" aria-label="Lasso summary"><div class="sheet compact">

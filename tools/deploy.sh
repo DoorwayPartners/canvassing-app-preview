@@ -15,7 +15,9 @@ T0=$(date +%s)
 [[ -n "$(git status --porcelain -- app server tools tests package.json .github README.md)" ]] && { git add -A; git -c user.name="Kim (Grok Bot)" -c user.email="canvassing-preview@users.noreply.github.com" commit -qm "$MSG"; }
 bash tools/ship.sh build
 node tools/scan_real_data.js
+TB=$(date +%s)
 [[ $FAST == 0 ]] && bash tools/ship.sh test-only
+TT=$(date +%s)
 VER=$(sed -n "s/.*VERSION: '\([^']*\)'.*/\1/p" app/config.public.js | head -1); SHA=$(git rev-parse --short HEAD)
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 git clone -q "https://github.com/$REPO.git" "$TMP/pub"
@@ -31,4 +33,9 @@ echo "pushed $TAG — waiting for CI (lint + scan + tests → Pages)…"
 RUN=''; for i in $(seq 1 30); do RUN=$(gh run list -R "$REPO" -L 1 --json databaseId,headSha -q ".[]|select(.headSha==\"$HEADSHA\")|.databaseId" 2>/dev/null || true); [[ -n "$RUN" ]] && break; sleep 2; done
 gh run watch "$RUN" -R "$REPO" --exit-status --interval 5 >/dev/null && R=ok || R=fail
 T1=$(date +%s)
+# self-audit (every deploy): where the minutes went + slow specs, appended to test-logs/audit.log so deploy time keeps shrinking
+SLOW=$(awk -F'\t' '$2 > 60 { printf "%s(%ss) ", $1, $2 }' test-logs/timing.tsv 2>/dev/null || true)
+AUD="deploy_total=$((T1-T0))s build+scan=$((TB-T0))s local_tests=$((TT-TB))s push+CI=$((T1-TT))s fast=$FAST slow_specs=${SLOW:-none}"
+echo "  AUDIT $AUD"; mkdir -p test-logs; printf '%s\t%s\t%s\n' "$(date '+%F %T %Z')" "${TAG:-?}" "$AUD" >> test-logs/audit.log
+[[ -n "$SLOW" ]] && echo "  ⚠ specs over 60 s: $SLOW (split, drop fixed sleeps, or stub the network)"
 if [[ $R == ok ]]; then echo "LIVE: $URL   ($TAG, edit→live in $((T1-T0))s)"; else echo "CI FAILED — nothing deployed. gh run view $RUN -R $REPO --log-failed"; exit 1; fi

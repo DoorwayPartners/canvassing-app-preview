@@ -14,15 +14,16 @@
   const PIN_STOPS = [[12, 0.42], [15, 0.46], [16, 0.54], [17, 0.62], [18, 0.86], [19, 1]];   // pin icon scale by map zoom (32 px at 19+, 15 px at 12-15)
   const zoomScale = base => ['interpolate', ['linear'], ['zoom']].concat(PIN_STOPS.reduce((a, s) => a.concat([s[0], +(base * s[1]).toFixed(2)]), []));
   const PIN_SCALE = zoomScale(1);
-  const CLUSTER = { maxZoom: 11, radius: 24 };   // individual pins from zoom 12 (MapLibre switches cluster tiles at whole zooms; closest to the 12.5 spec), tight 24 px clustering below
+  const CLUSTER = { maxZoom: 11, radius: 40 };   // individual pins from zoom 12; v3.2: 40 px radius so national / state clusters never stack (red count badges: map/MapClusters.js)
   const WHITE = '#ffffff';
   const EMPTY = { type: 'FeatureCollection', features: [] };
 
   // ---- styles ----
   function imagery() {
     const t = DF.cfg.TILES, usgs = DF.cfg.IMAGERY === 'usgs';
-    // No @2x endpoint on Esri / USGS: on retina screens use 128 px tiles, so one zoom level deeper is fetched and drawn at 2x density
-    return { type: 'raster', tiles: [usgs ? t.usgs : t.esri], tileSize: (window.devicePixelRatio || 1) >= 2 ? 128 : 256, maxzoom: usgs ? 16 : 19, attribution: usgs ? t.usgsAttr : t.esriAttr };
+    // v3.2: 256 px tiles on every screen (MapLibre already fetches z+1 for 256 px tiles). The old 128 px retina trick fetched z+2 = about 4x the requests per zoom step,
+    // which is what left grey holes on a fast zoom-out over mobile data. DF.cfg.TILE_128 = true brings it back (tests compare the two).
+    return { type: 'raster', tiles: [usgs ? t.usgs : t.esri], tileSize: DF.cfg.TILE_128 && (window.devicePixelRatio || 1) >= 2 ? 128 : 256, maxzoom: usgs ? 16 : 19, attribution: usgs ? t.usgsAttr : t.esriAttr };
   }
   // Basemap chain (v2.4.4): DF.map.base = 'esri' (default) | 'google' | 'osm' (OpenFreeMap street vectors, OSM data). On tile failure → next.
   const NEXT = { google: 'esri', esri: 'osm', osm: 'esri' }, NAMES = { google: 'Google', esri: 'Esri imagery', osm: 'OpenStreetMap street map' };
@@ -97,15 +98,16 @@
     if (!map.getSource('leads')) {
       map.addSource('leads', { type: 'geojson', data: fc(), cluster: true, clusterRadius: CLUSTER.radius, clusterMaxZoom: CLUSTER.maxZoom, promoteId: 'lead_id',
         clusterProperties: { nnew: ['+', ['case', ['==', ['get', 'status_code'], 'NEW'], 1, 0]] } });
-      const unclustered = ['!', ['has', 'point_count']], edge = n => ({ 'circle-radius': zoomScale(15.5), 'circle-color': ['get', 'stkc'], 'circle-translate': [n, -n],
+      const unclustered = ['!', ['has', 'point_count']], up = n => ['interpolate', ['linear'], ['zoom']].concat(PIN_STOPS.reduce((a, q) => a.concat([q[0], ['literal', [n, +(-n - (DF.pindrop ? DF.pindrop.HEAD_DY : 32) * q[1]).toFixed(1)]]]), [])),   // v3.2: stacked edges sit behind the teardrop HEAD, not at its tip
+        edge = n => ({ 'circle-radius': zoomScale(15.5), 'circle-color': ['get', 'stkc'], 'circle-translate': up(n),
         'circle-stroke-color': WHITE, 'circle-stroke-width': 1.5, 'circle-opacity': 0.95 });
       map.addLayer({ id: 'clusters', type: 'symbol', source: 'leads', filter: ['has', 'point_count'], layout: { 'icon-image': CLUSTER_ICON, 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
       map.addLayer({ id: 'pin-stack2', type: 'circle', source: 'leads', filter: ['all', unclustered, ['>=', ['coalesce', ['get', 'stk'], 0], 3]], paint: edge(6) });
       map.addLayer({ id: 'pin-stack', type: 'circle', source: 'leads', filter: ['all', unclustered, ['has', 'stk']], paint: edge(3) });
-      map.addLayer({ id: 'pin-sel', type: 'circle', source: 'leads', filter: unclustered, paint: { 'circle-radius': zoomScale(18.5),
-        'circle-color': '#1d1d1f', 'circle-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0.85, 0] } });
+      map.addLayer({ id: 'pin-sel', type: 'circle', source: 'leads', filter: unclustered, paint: { 'circle-radius': zoomScale(10),
+        'circle-color': '#e31b23', 'circle-stroke-color': WHITE, 'circle-stroke-width': 2, 'circle-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0.9, 0], 'circle-stroke-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 1, 0] } });   // v3.2: red target dot on the exact rooftop point, under the tip
       map.addLayer({ id: 'pins', type: 'symbol', source: 'leads', filter: unclustered, layout: { 'icon-image': ['concat', 'pin-', ['get', 'status_code'], '|', ['get', 'ring']],
-        'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': PIN_SCALE } });
+        'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': PIN_SCALE, 'icon-anchor': 'bottom' } });   // v3.2: teardrop pins, the tip is the rooftop (PinDrop.js)
       map.addSource('lasso', { type: 'geojson', data: EMPTY });
       map.addLayer({ id: 'lasso-fill', type: 'fill', source: 'lasso', paint: { 'fill-color': '#e31b23', 'fill-opacity': 0.12 } });
       map.addLayer({ id: 'lasso-line', type: 'line', source: 'lasso', paint: { 'line-color': '#e31b23', 'line-width': 2.5, 'line-dasharray': [2, 1] } });
@@ -199,7 +201,7 @@
     rows.forEach(r => b.extend([r.lng, r.lat]));
     // v2.4.3: full two-finger rotate + tilt (the N compass snaps back to north-up) · no tile fade + no re-fetch of expired tiles (battery + data)
     map = new maplibregl.Map({ container, style: buildStyle(mode), attributionControl: false, dragRotate: true, pitchWithRotate: true, touchPitch: true, maxPitch: 60,
-      fadeDuration: 0, refreshExpiredTiles: false,
+      fadeDuration: 0, refreshExpiredTiles: false, maxTileCacheSize: DF.cfg.TILE_CACHE || 320,   // v3.2: bigger tile cache, so a zoom-out redraws from tiles already seen (map/MapLayers.js adds the neutral background + 120 ms raster cross-fade)
       center: rows.length ? b.getCenter() : [-98.5, 39.8], zoom: rows.length ? 13 : 3, maxZoom: 20, bearing: 0, pitch: 0 });
     map.touchZoomRotate.enableRotation(); map.keyboard.enableRotation();
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
@@ -223,7 +225,7 @@
     function pick(pt) {
       const fs = map.queryRenderedFeatures([[pt.x - HIT_R, pt.y - HIT_R], [pt.x + HIT_R, pt.y + HIT_R]], { layers: ['pins', 'clusters'] });
       let best = null, bd = HIT_R + 1;
-      fs.forEach(f => { const q = map.project(f.geometry.coordinates), d = Math.hypot(q.x - pt.x, q.y - pt.y); if (d < bd) { bd = d; best = f; } });
+      fs.forEach(f => { const q = map.project(f.geometry.coordinates), d = f.properties.cluster || !DF.pindrop ? Math.hypot(q.x - pt.x, q.y - pt.y) : DF.pindrop.dist(pt, q, map.getZoom()); if (d < bd) { bd = d; best = f; } });   // v3.2: a pin is the teardrop (tip → head), tap anywhere on it
       return best;
     }
     map.on('click', e => {
@@ -242,20 +244,20 @@
     // v3.1: the selected door must stay visible above the card: after the card opens, pan the pin into the strip between the top bar and the card
     function reveal(id) {
       const r = DF.sync.get(id), card = DF.$('#card'); if (!r || !map || !card || !selected.has(id) || !card.classList.contains('open')) return;   // only for the door that is still selected
-      const mc = map.getContainer().getBoundingClientRect(), top = card.getBoundingClientRect().top - mc.top, W = mc.width;
+      const mc = map.getContainer().getBoundingClientRect(), top = card.offsetTop - map.getContainer().offsetTop, W = mc.width;   // layout top = where the card ENDS UP (ignores the slide-in transform, so a slow phone mid-animation still pans the pin clear)
       const q = map.project([r.lng, r.lat]), lo = 50, hi = top - 14;                                  // lo = just under the top bar (centre column is free of the side buttons)
       const ok = q.x > 36 && q.x < W - 36 && q.y > lo + 12 && q.y < hi && hi - lo > 40;
       if (ok) return;
       const ty = lo + (hi - lo) * 0.62; map.panBy([q.x < 36 || q.x > W - 36 ? q.x - W / 2 : 0, q.y - Math.max(ty, lo + 20)], { duration: 320 });
     }
-    DF.map.reveal = reveal;
+    DF.map.reveal = reveal; DF.map.revealPending = () => revealT.length > 0;   // true from a pin tap until the second reveal check has run (tests wait on it)
     let revealT = [];
-    DF.bus.on('pin:selected', id => { revealT.forEach(clearTimeout); revealT = [380, 900].map(ms => setTimeout(() => reveal(id), ms)); });   // card slide-in, then again after any card-height change
+    DF.bus.on('pin:selected', id => { revealT.forEach(clearTimeout); revealT = [setTimeout(() => reveal(id), 380), setTimeout(() => { reveal(id); revealT = []; }, 900)]; });   // card slide-in, then again after any card-height change
     if (window.ResizeObserver) new ResizeObserver(() => map && map.resize()).observe(container instanceof Element ? container : document.getElementById(container));   // banner / keyboard / rotation resize the map box
     DF.map.instance = map;  // CLUSTER settings, cluster images + pin taps are unchanged from v2.1
     renderLegend();
   }
 
   DF.map = { init, setMode, setBasemap, setStatus, setRing, setProps, refresh, select, jumpTo, drawLasso, setRoute, buildStyle, fc, ringOf, visible,
-    CLUSTER, CLUSTER_LABEL, CLUSTER_ICON, CLUSTER_RING, CLUSTER_SIZE, PIN_SIZE, PIN_SCALE, zoomScale, clusterRadius, stacks, mode, ready: false, selected: () => Array.from(selected), instance: null };
+    APP_SRC, CLUSTER, CLUSTER_LABEL, CLUSTER_ICON, CLUSTER_RING, CLUSTER_SIZE, PIN_SIZE, PIN_SCALE, PIN_STOPS, zoomScale, clusterRadius, stacks, mode, ready: false, selected: () => Array.from(selected), instance: null };
 })();

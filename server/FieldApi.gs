@@ -11,7 +11,7 @@
 var FIELD_API_VERSION = '2.0.0-preview';   // 1.1 rolling sessions + Agent pull isolation · 1.2 Blitz Board · 1.2.1 FieldGuard · 1.2.2 JSON busy + board pre-filter + Events_GPS + archive + 6-digit PINs + merge-safe roster
 var FA = {
   OWNER_ID: String(PropertiesService.getScriptProperties().getProperty('OWNER_ID') || 'owner').toLowerCase(), SESSION_DAYS: 30, PIN_TRIES: 5, PIN_WINDOW_S: 900, INVITE_DAYS_MAX: 14, MAX_EVENTS: 500, MAX_LEADS_OUT: 3000,
-  KNOCK: { NH1: 1, NH2: 1, NH3: 1, GB: 1, P_GB: 1, SOLD: 1, NI: 1, APPT: 1 }, CONTACT: { GB: 1, P_GB: 1, SOLD: 1, NI: 1, APPT: 1 }, STREAK_GAP_MS: 20 * 6e4,
+  KNOCK: { NH1: 1, NH2: 1, NH3: 1, GB: 1, P_GB: 1, SOLD: 1, NI: 1, APPT: 1, CELL: 1, NQ: 1 }, CONTACT: { GB: 1, P_GB: 1, SOLD: 1, NI: 1, APPT: 1, NQ: 1 }, STREAK_GAP_MS: 20 * 6e4,
   OWNER_TYPES: { roster: 1, campaigns: 1, invite: 1, api_key: 1, api_key_revoke: 1, webhook: 1 }, MANAGER_TYPES: { assign: 1, delete: 1 },
   TABS: {
     Roster: ['rep_id', 'name', 'role', 'team', 'campaigns', 'color', 'pin_hash', 'active', 'updated_at', 'emails', 'rev', 'pin_at'],   // emails (1.2.1): never sent to phones · rev + pin_at (1.2.2): merge-safe roster

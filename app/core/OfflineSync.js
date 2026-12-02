@@ -4,17 +4,13 @@
   'use strict';
   const DF = window.DF;
   const FIELDS = ['org_id', 'campaign', 'turf_id', 'lead_id', 'lat', 'lng', 'address', 'apt', 'city', 'state', 'zip', 'first_name', 'last_name',
-    'phone', 'email', 'status_code', 'turf_intel_note', 'rep_note', 'appt_at', 'assigned_rep_email', 'created_at', 'updated_at', 'pack_id', 'luid', 'last_knock_at', 'import_id'];
+    'phone', 'email', 'status_code', 'turf_intel_note', 'rep_note', 'appt_at', 'assigned_rep_email', 'created_at', 'updated_at', 'pack_id', 'luid', 'last_knock_at', 'import_id',
+    'geo_status', 'geo_dist_m', 'geo_src', 'geo_ref', 'lat_src', 'lng_src', 'geo_note'];   // v3.2: address-first pin check (import/GeoImport.js): status, metres off the address, reference point, original CSV point
   // Defaults; Admin › Status Pin Inventory overrides label / colour / icon / menu / knock / contact / lock (meta 'statuses').
   // assigned_rep_email holds the rep key: a roster id (no emails in source) or an email that came in on a CSV.
-  const DEFAULTS = [
-    ['NEW', 'Prospects (New)', 'New', '#58C322', '⌖', 1, 0, 0], ['NH1', 'Not Home 1', 'NH1', '#7cc4f5', '?', 1, 1, 0], ['NH2', 'Not Home 2', 'NH2', '#3a8fe0', '?', 1, 1, 0],
-    ['NH3', 'Not Home 3', 'NH3', '#1c4f9c', '?', 1, 1, 0], ['GB', 'Go Back', 'GB', '#ff5fa2', '↺', 1, 1, 1], ['P_GB', 'Pitched – Go Back', 'P GB', '#f2b705', '🔒', 1, 1, 1],
-    ['SOLD', 'Sold', 'SOLD', '#1e8e3e', '$', 1, 1, 1], ['NI', 'Not Interested', 'NI', '#e53935', '✕', 1, 1, 1], ['APPT', 'Appointment', 'APPT', '#00a3a3', '◷', 1, 1, 1],
-    ['PVL', 'Possible Vacant Lot', 'PVL', '#a68a64', '▢', 1, 0, 0], ['CCI', 'CCI', 'CCI', '#2d9cdb', 'C', 0, 0, 0], ['CST', 'Existing Customer', 'Cust', '#2350d8', '✓', 0, 0, 0]
-  ].map(a => ({ code: a[0], label: a[1], short: a[2], color: a[3], icon: a[4], menu: a[5], knock: a[6], contact: a[7], lock: 0, ring: a[0] === 'CST' ? 1 : 0 }));
+  const DEFAULTS = DF.statusSet.ROWS.map(a => ({ code: a[0], label: a[1], short: a[2], color: a[3], icon: a[4], menu: a[5], knock: a[6], contact: a[7], lock: 0, ring: a[0] === 'CST' ? 1 : 0 }));
   const STATUS = DEFAULTS.map(s => Object.assign({}, s)), BY_CODE = {};
-  const ALIAS = { 'P GB': 'P_GB', PGB: 'P_GB', PROSPECT: 'NEW', CCI_PROSPECT: 'CCI', CUSTOMER: 'CST', EXISTING_CUSTOMER: 'CST', 'EXISTING CUSTOMER': 'CST' };
+  const ALIAS = DF.statusSet.ALIAS;   // v3.2: SalesRabbit names + short names → code (core/StatusSet.js)
   function applyStatuses(over) {
     over = over || {}; STATUS.length = 0; Object.keys(BY_CODE).forEach(k => delete BY_CODE[k]);
     DEFAULTS.forEach(d => STATUS.push(Object.assign({}, d, over[d.code] || {}, { code: d.code })));

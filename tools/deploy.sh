@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 MSG="${1:-}"; [[ -z "$MSG" || "$MSG" == --* ]] && { echo 'usage: bash tools/deploy.sh "what changed" [--fast]'; exit 2; }
 FAST=0; [[ "${2:-}" == "--fast" ]] && FAST=1
 REPO="${PREVIEW_REPO:-DoorwayPartners/canvassing-app-preview}"; OWNER="${REPO%%/*}"; NAME="${REPO##*/}"
-URL=$(gh api "repos/$REPO/pages" --jq .html_url 2>/dev/null || echo "https://github.com/$REPO (Pages URL: gh api repos/$REPO/pages --jq .html_url)")
+URL="https://$(echo "$OWNER" | tr A-Z a-z).github.io/$NAME/"
 T0=$(date +%s)
 [[ -n "$(git status --porcelain -- app server tools tests package.json .github README.md)" ]] && { git add -A; git -c user.name="Kim (Grok Bot)" -c user.email="canvassing-preview@users.noreply.github.com" commit -qm "$MSG"; }
 bash tools/ship.sh build

@@ -21,10 +21,11 @@ async function start(name) {
   if (!fs.existsSync(path.join(SITE, 'index.html'))) throw new Error('run bash tools/ship.sh build first');
   fs.mkdirSync(SHOTS, { recursive: true });
   const { chromium, devices } = require('playwright');
-  const srv = await serve(), base = 'http://127.0.0.1:' + srv.address().port + '/';
+  const LIVE = process.env.CA_LIVE_URL;   // CA_LIVE_URL=https://… runs the same specs against the published preview (real unpkg MapLibre, no local server)
+  const srv = LIVE ? { close() {} } : await serve(), base = LIVE || 'http://127.0.0.1:' + srv.address().port + '/';
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const context = await browser.newContext(Object.assign({}, devices['iPhone 13'], { serviceWorkers: 'block', permissions: ['geolocation'], geolocation: { latitude: 39.6690, longitude: -104.7605 }, acceptDownloads: true }));
-  await context.route('https://unpkg.com/maplibre-gl@4.7.1/dist/*', r => r.fulfill({ path: path.join(ML, path.basename(new URL(r.request().url()).pathname)) }));
+  if (!LIVE) await context.route('https://unpkg.com/maplibre-gl@4.7.1/dist/*', r => r.fulfill({ path: path.join(ML, path.basename(new URL(r.request().url()).pathname)) }));
   const real = process.env.CA_REAL_TILES === '0' ? false : await reach();   // real imagery when the box is online, else a patterned stand-in tile (never blank)
   console.log('  map tiles: ' + (real ? 'real (Esri)' : 'stand-in pattern'));
   if (!real) await context.route(/arcgisonline\.com|nationalmap\.gov|google\.com|openfreemap\.org|nominatim/, r => {   // CA_REAL_TILES=1: real map imagery for screenshots

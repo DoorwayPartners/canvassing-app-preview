@@ -210,7 +210,7 @@
     let fitted = false;                                                                             // 3.0: the first sync after sign-in brings the doors: frame them once
     const frame = () => { if (fitted || DF.map.moved) return; const rs = DF.sync.all().filter(visible); if (rs.length < 2) return;
       fitted = true; const bb = new maplibregl.LngLatBounds(); rs.forEach(r => bb.extend([r.lng, r.lat])); map.fitBounds(bb, { padding: 60, maxZoom: 16, duration: 0 }); };
-    DF.bus.on('pins:changed', () => { if (map.isStyleLoaded()) frame(); else map.once('idle', frame); });
+    DF.bus.on('pins:changed', () => { frame(); if (!fitted) map.once('idle', frame); });   // camera moves never need the style, so frame at once (a slow or swapped tile style used to leave the whole-country view)
     map.once('load', () => {
       frame();                                                                                       // never overrides a jump / pan made before tiles finished
       DF.$$('.maplibregl-ctrl-attrib').forEach(el => el.classList.add('maplibregl-compact-show', 'df-attrib'));   // credits badge always shown

@@ -26,9 +26,9 @@ rm -rf "$TMP/pub/app/node_modules"
 # fail closed on the exact tree being pushed (source only; the site is rebuilt + scanned by CI as well)
 ( cd "$TMP/pub" && mkdir -p preview-site && cp -R "$OLDPWD/preview-site/." preview-site/ && node tools/scan_real_data.js && rm -rf preview-site )
 (cd "$TMP/pub" && git add -A && git -c user.name="Kim (Grok Bot)" -c user.email="canvassing-preview@users.noreply.github.com" commit -qm "$MSG [$TAG]" --allow-empty && git tag "$TAG" && git push -q origin HEAD:main && git push -q origin "$TAG")
+HEADSHA=$(git -C "$TMP/pub" rev-parse HEAD)
 echo "pushed $TAG — waiting for CI (lint + scan + tests → Pages)…"
-sleep 6
-RUN=$(gh run list -R "$REPO" -w ci-deploy -L 1 --json databaseId -q '.[0].databaseId')
+RUN=''; for i in $(seq 1 30); do RUN=$(gh run list -R "$REPO" -L 1 --json databaseId,headSha -q ".[]|select(.headSha==\"$HEADSHA\")|.databaseId" 2>/dev/null || true); [[ -n "$RUN" ]] && break; sleep 2; done
 gh run watch "$RUN" -R "$REPO" --exit-status --interval 5 >/dev/null && R=ok || R=fail
 T1=$(date +%s)
 if [[ $R == ok ]]; then echo "LIVE: $URL   ($TAG, edit→live in $((T1-T0))s)"; else echo "CI FAILED — nothing deployed. gh run view $RUN -R $REPO --log-failed"; exit 1; fi

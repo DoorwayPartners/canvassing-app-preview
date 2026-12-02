@@ -1,6 +1,6 @@
 // Canvassing App 3.0 (from Doorway Field 2.0) — service worker (SHELL + ASSETS written by tools/stamp.js): app shell offline (cache-first), viewed map tiles cached at runtime (capped),
 // API calls never cached. Background Sync (Android/Chrome only) just asks the open page to flush; iPhone flushes on open.
-const SHELL = 'ca-shell-3.0.0-ef673baa';
+const SHELL = 'ca-shell-3.0.0-e97a4f16';
 const TILES = 'ca-tiles-1';
 const TILE_CAP = 3000;   // viewed tiles only (re-panning turf = 0 data); no bulk pre-download (OpenFreeMap / Esri terms). Google tiles: browser HTTP cache only (Google terms)
 let puts = 0;

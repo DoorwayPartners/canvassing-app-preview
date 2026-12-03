@@ -45,7 +45,7 @@ async function start(name, opts) {
   await context.route(/nominatim\.openstreetmap\.org|geocoding\.geo\.census\.gov/, r => r.fulfill({ json: /\/reverse/.test(r.request().url()) ? { error: 'Unable to geocode' } : /census/.test(r.request().url()) ? { result: { addressMatches: [] } } : [], headers: { 'access-control-allow-origin': '*' } }));
   const page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(String(e && e.stack || e)));
-  page.on('console', m => { if (m.type() === 'error' && !/favicon|404|net::ERR/.test(m.text())) errors.push('console: ' + m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !/favicon|404|net::ERR/.test(m.text()) && !(opts.http400 && /status of 400/.test(m.text()))) errors.push('console: ' + m.text()); });
   await page.goto(base);
   const shot = async (file, el) => {
     await settle(page); await visual(page, ok, file);

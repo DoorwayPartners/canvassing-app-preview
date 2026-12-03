@@ -107,6 +107,7 @@ body.lock-north #pill-compass { opacity: .45; }
 
 /* sign-in: a solid branded backdrop (the map starts after sign-in, so nothing blank shows behind the sheet) */
 #modal-signin { background: var(--soft); }
+.signin .rejects.ok { color: #1b7f3b; }   /* Supabase mode: "reset link sent" / "password updated" */
 body:has(#modal-signin.open) .topbar, body:has(#modal-signin.open) .tabs, body:has(#modal-signin.open) #me-name, body:has(#modal-signin.open) .pills { visibility: hidden; }
 
 /* toast: top, under the bar, so it never covers the card buttons or Save */

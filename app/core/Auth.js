@@ -125,6 +125,8 @@
   }
   // server said 401 / auth: open the sign-in sheet right away (banner), then sync. Data on the phone is kept.
   DF.reauth = () => { if (DF.$('#modal-signin').classList.contains('open')) return; DF.clearSession(); signIn(null, { force: true, banner: true }).then(() => DF.sync.flush()); };
-  DF.bus.on('sync:auth', DF.reauth);
   DF.signIn = signIn; DF.takeInvite = takeInvite;
+  const ext = DF.dataStore && DF.dataStore.authUi;   // Supabase mode (core/DataStore.js): email + password sign-in replaces Rep ID + PIN; same hooks
+  if (ext) { DF.signIn = ext.signIn; DF.reauth = ext.reauth; DF.signOut = ext.signOut; }
+  DF.bus.on('sync:auth', DF.reauth);
 })();

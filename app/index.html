@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' https://unpkg.com; img-src 'self' data: blob: https://mt0.google.com https://mt1.google.com https://mt2.google.com https://mt3.google.com https://server.arcgisonline.com https://basemap.nationalmap.gov https://tiles.openfreemap.org; connect-src 'self' https:; worker-src 'self' blob:; child-src 'self' blob:; font-src 'self' data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' https://unpkg.com; img-src 'self' data: blob: https://mt0.google.com https://mt1.google.com https://mt2.google.com https://mt3.google.com https://server.arcgisonline.com https://basemap.nationalmap.gov https://tiles.openfreemap.org; connect-src 'self' https: wss://hbxwuohcguaymnioodvu.supabase.co; worker-src 'self' blob:; child-src 'self' blob:; font-src 'self' data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="theme-color" content="#e31b23">
   <meta name="robots" content="noindex, nofollow">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,6 +27,7 @@
   <script src="config.env.js" defer></script><!-- persistent runtime endpoints (published host only; a 404 here is normal locally) -->
   <script src="config.public.js" defer></script>
   <script src="core/app.js" defer></script>
+  <script src="core/DataStore.js" defer></script><!-- mock (default) or Supabase (?backend=supabase): picks where the data lives -->
   <script src="core/Power.js" defer></script>
   <script src="core/Brand.js" defer></script>
   <script src="demo/gas_browser.js" defer></script>

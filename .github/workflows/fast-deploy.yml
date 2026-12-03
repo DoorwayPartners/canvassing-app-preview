@@ -12,16 +12,9 @@ concurrency:
   group: pages-deploy
   cancel-in-progress: true   # a newer push replaces an older one that is still gating
 jobs:
-  gate-and-deploy:
+  gate:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     env:
       CA_CHROME: '1'
       CA_REAL_TILES: '0'
@@ -53,5 +46,16 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: preview-site
+  # separate job on purpose: deploy-pages in the same job as the upload races the artifact registration ("No artifacts named github-pages")
+  deploy:
+    needs: gate
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4

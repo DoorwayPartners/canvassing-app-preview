@@ -4,6 +4,8 @@ package-lock.json
 README.md
 .gitignore
 .github/workflows/deploy.yml
+.github/workflows/fast-deploy.yml
+.github/workflows/full-suite.yml
 app
 server
 tools/ship.sh

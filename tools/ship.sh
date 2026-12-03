@@ -2,6 +2,7 @@
 # Canvassing App — the one command for every change.
 #   bash tools/ship.sh build     brand files + server bundle + version stamp (+ fast scan)
 #   bash tools/ship.sh test      build, then ALL checks in parallel: scan, server + map-helper suites, mobile browser specs (incl. map layers), then map speed alone
+#   bash tools/ship.sh smoke     build + scan + 2 quick browser specs (door_flow, map_ui) in parallel: the ~30 s publish gate (fast-deploy runs exactly this)
 #   bash tools/ship.sh preview   = bash tools/deploy.sh "msg": scan (fail closed) + test + publish to the preview repo; every deploy is a git tag
 #   bash tools/ship.sh prod      NOT wired: needs the owner's yes (own Apps Script deploy + host). Prints the checklist.
 # Brand: edit app/brand/brands.js (or `--brand summit`), then run any of the above.
@@ -40,7 +41,7 @@ tests() {
   run e2e_csv    node tests/e2e/csv_export.js
   run e2e_board  node tests/e2e/leaderboard.js
   run e2e_brand  node tests/e2e/branding.js
-  run e2e_map0   node tests/e2e/map_p0.js
+  [[ "${CA_HEAVY:-1}" == 1 ]] && run e2e_map0   node tests/e2e/map_p0.js   # heavy: CA_HEAVY=0 skips it + map_perf (full-suite on push); nightly / on-demand / deploy.sh --full run them
   run e2e_map0b  node tests/e2e/map_p0b.js
   run e2e_status node tests/e2e/door_status.js
   run e2e_lasso  node tests/e2e/lasso_bulk.js
@@ -56,10 +57,17 @@ tests() {
     if wait "${pids[$i]}"; then echo "  PASS ${names[$i]}  $(tail -1 "test-logs/${names[$i]}.log")"; else rc=1; echo "  FAIL ${names[$i]}  (test-logs/${names[$i]}.log)"; grep -E '✗' "test-logs/${names[$i]}.log" | head -8 || tail -5 "test-logs/${names[$i]}.log"; fi
   done; pids=(); names=(); }
   report
-  run e2e_perf   node tests/e2e/map_perf.js     # map speed (tile counts, clusters, 3,000-pin FPS) runs alone: frame times need a quiet CPU
+  [[ "${CA_HEAVY:-1}" == 1 ]] && run e2e_perf   node tests/e2e/map_perf.js     # map speed (tile counts, clusters, 3,000-pin FPS) runs alone: frame times need a quiet CPU
   report
   audit $(( $(date +%s) - T0 ))
   return $rc
+}
+# the publish gate: scan is already part of build; two phone-size specs prove the app boots, a door can be logged and the map draws. ~30 s.
+smoke() {
+  mkdir -p test-logs; local rc=0 T0=$(date +%s) pids=() names=(); : > test-logs/smoke.tsv
+  for spec in door_flow map_ui; do ( s=$(date +%s); node "tests/e2e/$spec.js" > "test-logs/smoke_$spec.log" 2>&1; r=$?; printf '%s\t%s\t%s\n' "$spec" "$(( $(date +%s) - s ))" "$r" >> test-logs/smoke.tsv; exit $r ) & pids+=($!); names+=($spec); done
+  for i in "${!pids[@]}"; do if wait "${pids[$i]}"; then echo "  PASS smoke ${names[$i]}  $(tail -1 "test-logs/smoke_${names[$i]}.log")"; else rc=1; echo "  FAIL smoke ${names[$i]}"; grep -E '✗' "test-logs/smoke_${names[$i]}.log" | head -8 || tail -5 "test-logs/smoke_${names[$i]}.log"; fi; done
+  echo "  smoke wall $(( $(date +%s) - T0 ))s"; return $rc
 }
 # self-audit: wall time of the whole suite + any spec over SLOW_SPEC_S (60) seconds; appended to test-logs/audit.log (deploy.sh adds the deploy time)
 audit() {
@@ -72,7 +80,8 @@ case "$CMD" in
   build) build ;;
   test) build; tests ;;
   test-only) tests ;;
+  smoke) build; node tools/scan_real_data.js; smoke ;;
   preview) shift || true; bash tools/deploy.sh "${1:-preview update}" ;;
   prod) echo "prod is not wired on purpose. Needs the owner: (1) new Apps Script project + web-app deploy (his consent), (2) API_URL in config.env.js, (3) host/domain, (4) cutover plan."; exit 2 ;;
-  *) echo "usage: tools/ship.sh build|test|preview|prod [--brand <id>]"; exit 2 ;;
+  *) echo "usage: tools/ship.sh build|smoke|test|preview|prod [--brand <id>]"; exit 2 ;;
 esac

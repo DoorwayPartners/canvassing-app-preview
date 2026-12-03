@@ -1,0 +1,57 @@
+# fast-deploy: the PUBLISH path. Push to main -> lint + fail-closed real-data scan + 2 phone specs (door_flow, map_ui) -> Pages. ~1-1.5 min.
+# Uses the runner's preinstalled Google Chrome (CA_CHROME=1): no `playwright install`, no apt, no browser download.
+# The full suite runs next to it in full-suite.yml (parallel, never blocks the publish). The old full-gated deploy is still available by hand: ci-deploy (workflow_dispatch).
+name: fast-deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: true   # a newer push replaces an older one that is still gating
+jobs:
+  gate-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      CA_CHROME: '1'
+      CA_REAL_TILES: '0'
+      CA_SHOTS: ${{ github.workspace }}/qa-shots
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Lint (syntax of every .js / .gs / .sh)
+        run: |
+          for f in $(git ls-files '*.js'); do node --check "$f" || exit 1; done
+          for f in $(git ls-files '*.gs'); do node -e "new (require('vm').Script)(require('fs').readFileSync('$f','utf8'),{filename:'$f'})" || exit 1; done
+          for f in $(git ls-files '*.sh'); do bash -n "$f" || exit 1; done
+      - name: Build + real-data scan (hard block) + smoke (door_flow, map_ui)
+        run: bash tools/ship.sh smoke
+      - name: Real-data scan on the built site (hard block, nothing deploys if this fails)
+        run: node tools/scan_real_data.js
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-logs
+          path: |
+            test-logs
+            qa-shots
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: preview-site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,82 @@
+# full-suite: the whole test suite on every push to main, IN PARALLEL with fast-deploy and never blocking it.
+# Red = look at the run summary: it names the exact tag to roll back to (bash tools/rollback.sh <tag>).
+# The two heavy specs (map_perf = frame-time on a quiet CPU, map_p0) run nightly and on demand, not on every push.
+name: full-suite
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 9 * * *'     # nightly 09:17 UTC (2:17 AM Mountain), heavy specs included
+  workflow_dispatch:
+    inputs:
+      heavy:
+        description: 'Include the heavy specs (map_perf, map_p0)'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: full-suite-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CA_CHROME: '1'
+      CA_REAL_TILES: '0'
+      CA_SHOTS: ${{ github.workspace }}/qa-shots
+      CA_HEAVY: ${{ (github.event_name == 'push' && '0') || (github.event_name == 'workflow_dispatch' && inputs.heavy == false && '0') || '1' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Lint
+        run: |
+          for f in $(git ls-files '*.js'); do node --check "$f" || exit 1; done
+          for f in $(git ls-files '*.gs'); do node -e "new (require('vm').Script)(require('fs').readFileSync('$f','utf8'),{filename:'$f'})" || exit 1; done
+          for f in $(git ls-files '*.sh'); do bash -n "$f" || exit 1; done
+      - name: Build + every test (heavy specs only when CA_HEAVY=1)
+        id: suite
+        run: bash tools/ship.sh test
+      - name: Real-data scan (source + built site)
+        run: node tools/scan_real_data.js
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### full-suite: ${{ job.status }}  (heavy specs: $([ "$CA_HEAVY" = 1 ] && echo included || echo 'skipped, run nightly / on demand'))"
+            echo ""
+            [ -f test-logs/timing.tsv ] && { echo '| spec | seconds | exit |'; echo '|---|---|---|'; sort -t$'\t' -k2 -nr test-logs/timing.tsv | awk -F'\t' '{printf "| %s | %s | %s |\n",$1,$2,$3}'; }
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Failure summary with the rollback tag
+        if: failure()
+        run: |
+          git fetch --tags --force -q || true
+          HEAD_TAG=$(git tag --points-at HEAD | head -1)
+          PREV=$(git tag --sort=-creatordate --merged HEAD | grep -v -x -F "${HEAD_TAG:-__none__}" | head -1)
+          {
+            echo ""
+            echo "## ❌ full-suite FAILED on ${GITHUB_SHA::7} ${HEAD_TAG:+($HEAD_TAG)}"
+            echo "The preview was already published by fast-deploy (smoke + real-data scan passed). To go back to the last tagged release:"
+            echo ""
+            echo '```'
+            echo "bash tools/rollback.sh ${PREV:-<run: bash tools/rollback.sh --list>}"
+            echo '```'
+            echo ""
+            echo "Failed specs:"
+            for f in test-logs/*.log; do grep -lE '✗|FAIL|Error' "$f" >/dev/null 2>&1 && echo "- \`$f\`: $(grep -E '✗' "$f" | head -2 | tr '\n' ' ')"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=full-suite failed::Roll back with: bash tools/rollback.sh ${PREV:-<see --list>}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-screenshots-and-logs
+          path: |
+            qa-shots
+            test-logs

@@ -1,14 +1,13 @@
-# Lint + real-data scan + all tests on every push / PR. GitHub Pages is deployed ONLY when every check passed (push to main, or a manual re-run).
+# ci-deploy (ARCHIVED to manual): the old FULL gated deploy. Lint + real-data scan + every test, and Pages only after all of it passed (~6-10 min).
+# It no longer runs on push. Day-to-day publishing is fast-deploy.yml; the whole suite runs beside it in full-suite.yml.
+# Run this by hand (Actions -> ci-deploy -> Run workflow, or `bash tools/deploy.sh "msg" --full`) when you want the slow, fully gated path.
 name: ci-deploy
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: pages
+  group: pages-deploy
   cancel-in-progress: false
 jobs:
   test:
@@ -44,14 +43,11 @@ jobs:
             qa-shots
             test-logs
       - uses: actions/configure-pages@v5
-        if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
         with:
           path: preview-site
   deploy:
     needs: test
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pages: write

@@ -24,7 +24,7 @@ async function start(name, opts) {
   const { chromium, devices } = require('playwright');
   const LIVE = process.env.CA_LIVE_URL;   // CA_LIVE_URL=https://… runs the same specs against the published preview (real unpkg MapLibre, no local server)
   const srv = LIVE ? { close() {} } : await serve(), base = LIVE || 'http://127.0.0.1:' + srv.address().port + '/';
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch(Object.assign({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }, process.env.CA_CHROME === '1' ? { channel: 'chrome' } : {}));   // CA_CHROME=1: use the runner's installed Google Chrome (no browser download in CI)
   const context = await browser.newContext(Object.assign({}, devices['iPhone 13'], { serviceWorkers: 'block', permissions: opts.noGeo ? [] : ['geolocation'], geolocation: { latitude: 39.6105, longitude: -104.7759 }, acceptDownloads: true }));
   if (!LIVE) await context.route('https://unpkg.com/maplibre-gl@4.7.1/dist/*', r => r.fulfill({ path: path.join(ML, path.basename(new URL(r.request().url()).pathname)) }));
   const real = process.env.CA_REAL_TILES === '1' ? await reach() : false;   // stand-in tile by default (no network flakes); CA_REAL_TILES=1 = real Esri imagery (tiles_smoke.js, screenshots)

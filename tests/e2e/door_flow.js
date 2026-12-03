@@ -50,6 +50,7 @@ const H = require('./harness.js');
   ok(await p.evaluate(() => !DF.map.instance.dragRotate.isEnabled() && !DF.map.instance.touchPitch.isEnabled() && DF.map.instance.getBearing() === 0 && document.body.classList.contains('lock-north')), 'Lock north: no rotate, no tilt, bearing 0');
   // server
   await H.flush(p);
+  await H.tab(p, 'board'); await p.waitForFunction(() => { const l = DF.sync.meta('lb'); return l && (l.today || []).some(x => x.rep === 'agent-1'); }, null, { timeout: 15000 });   // 2.1: board totals are only fetched while the Leaderboard tab is open
   const srv = await p.evaluate(() => ({ q: DF.sync.queueSize(), lb: (DF.sync.meta('lb').today || []).find(x => x.rep === 'agent-1') }));
   ok(srv.q === 0 && srv.lb && srv.lb.doors >= 3 && srv.lb.sales >= 1, 'every tap synced; server leaderboard counts Avery (doors once per door, the sale)', srv);
   await p.reload(); await p.waitForFunction(() => window.DF && DF.ready && DF.map && DF.map.ready, null, { timeout: 30000 });

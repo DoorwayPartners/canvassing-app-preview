@@ -22,7 +22,8 @@ var FA = {
     Leads: ['lead_id', 'campaign', 'updated_at', 'json'],
     Meta: ['key', 'json'],
     ApiKeys: ['key_hash', 'label', 'created_by', 'created_at', 'revoked_at', 'last_used_at'],   // 2.0: read-only live data API (CanvassData.gs)
-    Webhook_Queue: ['event_id', 'server_ts', 'json', 'tries', 'sent_at', 'last_error']
+    Webhook_Queue: ['event_id', 'server_ts', 'json', 'tries', 'sent_at', 'last_error'],
+    Knocks: ['server_ms', 'event_id', 'type', 'rep', 'lead_id', 'to', 'device_ms', 'source', 'undo_of']   // 2.1: compact status/undo log for the board + leaderboard (FieldStore.gs)
   }
 };
 
@@ -31,12 +32,17 @@ function faProps_() { return PropertiesService.getScriptProperties(); }
 function faDb_() { var id = faProps_().getProperty('FIELD_DB_SHEET_ID'); if (!id) throw new Error('run fieldSetup first'); return SpreadsheetApp.openById(id); }
 function faTab_(name) { var sh = faDb_().getSheetByName(name); if (!sh) throw new Error('missing tab ' + name + ': run fieldSetup'); return sh; }
 function faRows_(name) {
-  var sh = faTab_(name), n = sh.getLastRow(), h = FA.TABS[name];
-  if (n < 2) return [];
-  return sh.getRange(2, 1, n - 1, h.length).getValues().map(function (v, i) { var o = { _row: i + 2 }; h.forEach(function (k, j) { o[k] = v[j]; }); return o; });
+  if (FS.on && FS.MEMOED[name] && FS.memo[name]) return FS.memo[name].slice();                      // 2.1: Roster / Meta read once per request (cleared on any write to the tab)
+  var sh = faTab_(name), n = sh.getLastRow(), h = FA.TABS[name], rows = [];
+  if (n >= 2) rows = sh.getRange(2, 1, n - 1, h.length).getValues().map(function (v, i) { var o = { _row: i + 2 }; h.forEach(function (k, j) { o[k] = v[j]; }); return o; });
+  if (FS.on && FS.MEMOED[name]) FS.memo[name] = rows.slice();
+  return rows;
 }
 function faWrite_(name, row, obj) {
-  var h = FA.TABS[name], vals = h.map(function (k) { return obj[k] === undefined || obj[k] === null ? '' : obj[k]; }), sh = faTab_(name);
+  var h = FA.TABS[name], vals = h.map(function (k) { return obj[k] === undefined || obj[k] === null ? '' : obj[k]; });
+  if (FS.on) delete FS.memo[name];
+  if (!row && FS.on && FS.batching && FS.BUFFERED[name]) { fsBuffer_(name, vals); return; }         // 2.1: one setValues per tab at the end of the sync (fsFlush_)
+  var sh = faTab_(name);
   if (row) sh.getRange(row, 1, 1, h.length).setValues([vals]); else sh.appendRow(vals);
 }
 function faActive_(r) { return !(r.active === false || String(r.active).toUpperCase() === 'FALSE'); }
@@ -59,17 +65,23 @@ function doGet(e) { return faJson_(cdGet_((e && e.parameter) || {}, Date.now()))
 function doPost(e) {
   var body;
   try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return faJson_({ ok: false, error: 'bad_json' }); }
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) return faJson_({ ok: false, error: 'busy', retry_ms: 5000 });   // audit: JSON instead of Google's HTML error page
-  try { return faJson_(faRoute_(body, Date.now())); }
-  catch (err) { return faJson_({ ok: false, error: 'server', detail: String((err && err.message) || err).slice(0, 200) }); }
-  finally { lock.releaseLock(); }
+  // 2.1: the script lock is held only for requests that WRITE (a sync that carries events, invite redeem, PIN login). A pull-only sync, the leaderboard and Export reads
+  // never wait for it, so 200 phones polling do not queue behind a writer. A sync that carries events authenticates first, then takes the lock for the write phase only
+  // (FieldSync.gs fsPush_); its clock is resampled once the lock is ours.
+  var writes = body.action === 'redeem_invite' || body.action === 'pin_login', lock = null;     // a sync takes the lock itself, after it has authenticated (faSync_)
+  fsBegin_();
+  try {
+    if (writes) { lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) { lock = null; return faJson_({ ok: false, error: 'busy', retry_ms: 5000 }); } FS.held = true; }   // audit: JSON instead of Google's HTML error page
+    var release = writes ? function () { if (lock) { var l = lock; lock = null; FS.held = false; l.releaseLock(); } } : null;
+    return faJson_(faRoute_(body, Date.now(), release));
+  } catch (err) { return faJson_({ ok: false, error: 'server', detail: String((err && err.message) || err).slice(0, 200) }); }
+  finally { if (lock) { FS.held = false; lock.releaseLock(); } fsEnd_(); }
 }
-function faRoute_(b, now) {
+function faRoute_(b, now, release) {   // release: set only for the actions that hold the lock for the whole request
   if (b.action === 'redeem_invite') return faRedeem_(b, now);
   if (b.action === 'pin_login') return faPinLogin_(b, now);
   if (b.action === 'events') return cdSessionEvents_(b, now);                                       // 2.0: Export › Activity (session-checked)
-  return faSync_(b, now);
+  return faSync_(b, now, release);
 }
 
 // ---------- identity ----------
@@ -86,14 +98,15 @@ function faSession_(repId, now) {
 }
 function faAuth_(token, now) {
   if (!token || typeof token !== 'string') return null;
-  var h = faSha_(token), s = faRows_('Sessions').filter(function (x) { return x.session_hash === h && Number(x.exp) > now; })[0];
-  if (!s) return null;
+  var h = faSha_(token), s = fsSession_(h, now);                                                       // 2.1: cached row index, the row itself is always re-read
+  if (!s || !(Number(s.exp) > now)) return null;
   var r = faRows_('Roster').filter(function (x) { return x.rep_id === s.rep_id && faActive_(x); })[0];   // role = current roster role (deactivate = revoke)
   if (!r) return null;
   var full = now + FA.SESSION_DAYS * 864e5;                                                          // rolling: renewed on use (one write per day at most)
   if (full - Number(s.exp) > 864e5) { s.exp = full; faWrite_('Sessions', s._row, s); }
-  return { rep: r.rep_id, role: r.role, campaigns: faSplit_(r.campaigns), exp: Number(s.exp) };
+  return { rep: r.rep_id, role: r.role, campaigns: faSplit_(r.campaigns), exp: Number(s.exp), row: r._row };
 }
+
 // redeem_invite: single-use, unexpired, never Owner. One answer for every failure (no oracle). Canonical profile = the authorized roster row.
 function faRedeem_(b, now) {
   var h = String(b.token_hash || '');
@@ -130,67 +143,31 @@ function faMeta_(key, val) {
   if (val === undefined) { try { return row ? JSON.parse(row.json) : null; } catch (e) { return null; } }
   faWrite_('Meta', row ? row._row : 0, { key: key, json: JSON.stringify(val) });
 }
-function faSync_(b, now) {
-  var who = faAuth_(b.session, now);
+function fsRepStill_(who) {
+  var h = FA.TABS.Roster, v = who.row ? faTab_('Roster').getRange(who.row, 1, 1, h.length).getValues()[0] : null, r = null;
+  if (v && String(v[0]) === who.rep) { r = {}; h.forEach(function (k, j) { r[k] = v[j]; }); }
+  else { delete FS.memo.Roster; r = faRows_('Roster').filter(function (x) { return x.rep_id === who.rep; })[0] || null; if (r) who.row = r._row; }   // row moved (should not happen): full read
+  if (!r || !faActive_(r)) return null;
+  delete FS.memo.Roster;                                                                               // later reads in this request see the fresh roster
+  return { rep: r.rep_id, role: r.role, campaigns: faSplit_(r.campaigns), exp: who.exp, row: who.row };
+}
+function faSync_(b, now, release) {
+  var who = faAuth_(b.session, now);                                                                   // before the lock: reads only (session row, roster) + at most one renewal write a day
   if (!who) return { ok: false, error: 'auth' };
-  var seen = {}, accepted = [], rejected = [], ts = faIso_(now), leadRows = null, dirty = {}, evRows = faRows_('Events'), fresh = [], gone = [], ignored = [], emap = null;
-  var em = function () { return emap || (emap = fgEmailMap_(faRows_('Roster'))); };
-  evRows.forEach(function (x) { seen[x.event_id] = 1; });
-  var inEvents = Array.isArray(b.events) ? b.events : [], ros = { conflicts: [], pin_rejected: [] };
-  if (inEvents.some(feIsGps_)) feGpsIds_().forEach(function (id) { seen[id] = 1; });                     // 1.2.2: gps_fix lives in Events_GPS (tab created on first use)
-  var leads = function () { if (!leadRows) { leadRows = {}; faRows_('Leads').forEach(function (x) { leadRows[x.lead_id] = x; }); } return leadRows; };
-  inEvents.slice(0, FA.MAX_EVENTS).forEach(function (e) {
-    if (!e || !e.event_id || typeof e.event_id !== 'string') return;
-    if (seen[e.event_id]) { accepted.push(e.event_id); return; }                                       // idempotent on event_id
-    var mgr = who.role === 'Owner' || who.role === 'Manager';
-    if ((FA.OWNER_TYPES[e.type] && who.role !== 'Owner') || (FA.MANAGER_TYPES[e.type] && !mgr)) { rejected.push(e.event_id); return; }
-    if (e.type === 'roster') { var rr = faApplyRoster_(e.roster, now); ros.conflicts = ros.conflicts.concat(rr.conflicts); ros.pin_rejected = ros.pin_rejected.concat(rr.pin_rejected); }
-    else if (cdOwnerEvent_(e, who, ts)) { /* api_key / api_key_revoke / webhook (CanvassData.gs) */ }
-    else if (e.type === 'campaigns' && Array.isArray(e.campaigns)) faMeta_('campaigns', e.campaigns.map(String).slice(0, 50));
-    else if (e.type === 'invite') {
-      if (!/^[0-9a-f]{64}$/.test(e.h || '') || e.role === 'Owner' || !(Number(e.exp) > now) || Number(e.exp) > now + FA.INVITE_DAYS_MAX * 864e5) { rejected.push(e.event_id); return; }
-      var irep = String(e.rep || '').toLowerCase(), ipin = /^[0-9a-f]{16}$/.test(e.pin || '') ? e.pin : '';
-      if (ipin && !frPinOk_(irep, ipin, e.pin_digits)) { ipin = ''; ros.pin_rejected.push(irep); }            // 1.2.2: an invite PIN must be 6 digits, else the rep sets one
-      faWrite_('Invites', 0, { token_hash: e.h, rep_id: irep, name: String(e.name || '').slice(0, 40), role: e.role === 'Manager' ? 'Manager' : 'Agent', team: e.team || '',
-        campaigns: (Array.isArray(e.campaigns) ? e.campaigns : []).map(String).join('|'), color: e.color || '', pin_hash: ipin, exp: Number(e.exp), created_by: who.rep, created_at: ts, used_at: '' });
-    } else if (e.type === 'pin_set') {                                                                  // a rep can only set their OWN PIN; 1.2.2: 6 digits
-      if (!frPinSet_(e, who, ts)) { rejected.push(e.event_id); ros.pin_rejected.push(who.rep); return; }
-    } else if (feIsGps_(e)) {                                                                            // 1.2.2: flat row in Events_GPS, nothing in Events
-      feWriteGps_(e, who, ts); seen[e.event_id] = 1; accepted.push(e.event_id); return;
-    } else if (e.lead_id && e.patch && typeof e.patch === 'object') {
-      var L = leads(), cur = L[e.lead_id], obj = {}, patch = e.patch;
-      try { obj = cur ? JSON.parse(cur.json) : { lead_id: e.lead_id }; } catch (x) { obj = { lead_id: e.lead_id }; }
-      if (who.role === 'Agent') {                                                                      // 1.2.1: own leads + disposition / contact fields only
-        var g = fgAgentPatch_(e, cur ? obj : null, who, em()); patch = g.patch || null;
-        if (g.ignore) { ignored.push(e.event_id); if (g.ignore === 'not_owner') gone.push(e.lead_id); }
-      }
-      if (patch) {
-        var cb = obj.created_by;
-        Object.keys(patch).forEach(function (k) { obj[k] = patch[k]; }); obj.updated_at = ts;
-        if (e.type === 'status' && FA.KNOCK[patch.status_code] && e.source !== 'bulk') obj.last_knock_at = e.device_ts || ts;   // 2.0: live data API
-        obj.created_by = cur ? cb : who.rep;                                                           // first writer of a lead = its creator (never patchable)
-        L[e.lead_id] = { _row: cur ? cur._row : 0, lead_id: e.lead_id, campaign: obj.campaign || '', updated_at: ts, json: JSON.stringify(obj) }; dirty[e.lead_id] = 1;
-      }
+  var ctx = { accepted: [], rejected: [], ignored: [], gone: [], ros: { conflicts: [], pin_rejected: [] }, em: null };
+  if (Array.isArray(b.events) && b.events.length) {                                                    // write phase: the script lock, for this phase only (FieldSync.gs)
+    var lock = release ? null : LockService.getScriptLock();
+    if (lock) { if (!lock.tryLock(20000)) return { ok: false, error: 'busy', retry_ms: 5000 }; FS.held = true; }   // audit: JSON instead of Google's HTML error page
+    if (lock) {                                                                                        // the rep may have been deactivated while this sync waited for the lock: re-read just their roster row (1 range call)
+      var still = fsRepStill_(who);
+      if (!still) { FS.held = false; lock.releaseLock(); return { ok: false, error: 'auth' }; }
+      who = still;
     }
-    faWrite_('Events', 0, { event_id: e.event_id, type: String(e.type || ''), lead_id: e.lead_id || '', rep: who.rep, campaign: e.campaign || '', device_ts: e.device_ts || '', server_ts: ts, json: JSON.stringify(e).slice(0, 45000) });
-    seen[e.event_id] = 1; accepted.push(e.event_id); if (e.type === 'status' || e.type === 'undo') fresh.push({ event_id: e.event_id, lead_id: e.lead_id, type: e.type, undo_of: e.undo_of, rep: who.rep, device_ts: e.device_ts, to: e.type === 'status' ? e.to : '', source: e.source });
-    if (e.type === 'status') cdQueueHook_(e, who, ts);
-  });
-  Object.keys(dirty).forEach(function (id) { var x = leadRows[id]; faWrite_('Leads', x._row, x); });
-  // pull: Owner / Manager = full campaign visibility; Agent = only leads assigned to them or created by them. Leads reassigned away since the last
-  // pull come back as ids only (gone) so the phone drops its copy.
-  var agent = who.role === 'Agent', all = !agent || who.campaigns.indexOf('*') >= 0, since = String(b.since || ''), out = [];
-  faRows_('Leads').forEach(function (x) {
-    if (!(String(x.updated_at) > since) || !(all || who.campaigns.indexOf(String(x.campaign)) >= 0)) return;
-    var o; try { o = JSON.parse(x.json); } catch (err) { return; }
-    if (agent && !fgOwns_(o, who, em())) { if (since) gone.push(x.lead_id); return; }
-    if (!fgComplete_(o)) return;                                                                       // partial rows (no coordinates) never overwrite a phone's pin
-    var a = String(o.assigned_rep_email || '').trim().toLowerCase(); if (em()[a]) o.assigned_rep_email = em()[a];   // legacy email → rep id (rings + Agent view)
-    if (out.length < FA.MAX_LEADS_OUT) out.push(o);
-  });
-  var roster = faRows_('Roster').filter(faActive_).map(function (r) { return faProfile_(r, false); });   // names for the UI; PIN hashes never leave
-  return { ok: true, accepted: accepted, rejected: rejected, leads: out, gone: agent ? gone : undefined, ignored: ignored.length ? ignored : undefined, board: faBoard_(evRows, fresh, b.day_start, now), lb: cdLeaderboard_(evRows, fresh, b.day_start, b.week_start, now), roster: roster, campaigns: faMeta_('campaigns') || undefined, session_exp: who.exp, server_ts: ts,
-    roster_conflicts: ros.conflicts.length ? ros.conflicts : undefined, pin_rejected: ros.pin_rejected.length ? ros.pin_rejected : undefined };
+    FS.batching = true;
+    try { fsPush_(b, who, lock ? Date.now() : now, ctx); } finally { FS.batching = false; if (lock) { FS.held = false; lock.releaseLock(); } }
+  }
+  if (release) release();
+  return fsPull_(b, who, now, ctx);                                                                    // read phase: lock-free (FieldSync.gs)
 }
 
 // ---------- one-time setup (run from the Apps Script editor) ----------

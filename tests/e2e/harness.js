@@ -37,9 +37,10 @@ async function start(name, opts) {
     if (/nominatim/.test(u)) return r.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*' } });
     return r.fulfill({ body: TILE, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } });
   });
-  await context.addInitScript(OPT => { window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));
+  await context.addInitScript(OPT => { window.DF_CONFIG_OVERRIDE = Object.assign({ IMPORT_GATES: OPT.gates ? 'on' : 'off' }, window.DF_CONFIG_OVERRIDE || {});   // 2.1: import gates (TEST_10 / batches) are off for the older import specs; import_gates.js turns them on (H.start(name, { gates: true }))
+    window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));
     if (!OPT.install && !localStorage.getItem('df.installDismissed')) localStorage.setItem('df.installDismissed', String(Date.now())); if (OPT.permState && navigator.permissions) { const q = navigator.permissions.query.bind(navigator.permissions); navigator.permissions.query = d => d && d.name === 'geolocation' ? Promise.resolve({ state: OPT.permState, onchange: null }) : q(d); }
-    if (OPT.countGeo) { window.__geo = 0; ['getCurrentPosition', 'watchPosition'].forEach(k => { const o = navigator.geolocation[k].bind(navigator.geolocation); navigator.geolocation[k] = function () { window.__geo++; return o.apply(null, arguments); }; }); } }, { install: !!opts.install, countGeo: !!opts.countGeo, permState: opts.permState || '' });
+    if (OPT.countGeo) { window.__geo = 0; ['getCurrentPosition', 'watchPosition'].forEach(k => { const o = navigator.geolocation[k].bind(navigator.geolocation); navigator.geolocation[k] = function () { window.__geo++; return o.apply(null, arguments); }; }); } }, { gates: !!opts.gates, install: !!opts.install, countGeo: !!opts.countGeo, permState: opts.permState || '' });
   // geocoders are never reached from a test (online or not): Nominatim + Census answer "nothing found" (specs that need a hit register their own route on the page)
   await context.route(/nominatim\.openstreetmap\.org|geocoding\.geo\.census\.gov/, r => r.fulfill({ json: /\/reverse/.test(r.request().url()) ? { error: 'Unable to geocode' } : /census/.test(r.request().url()) ? { result: { addressMatches: [] } } : [], headers: { 'access-control-allow-origin': '*' } }));
   const page = await context.newPage(), errors = [];

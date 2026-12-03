@@ -29,6 +29,10 @@
     ['', '', 'Not Interested', '', 'Emerson', 'Sample', '', '', '9 PLACEHOLDER CT', '', 'AURORA', 'CO', '80013', 'US', '39.67010', '-104.75800', '', '', '2026-12-01 09:00', 'DEMO-PACK-B']
   ];
   let pending = null, filter = 'all';
+  const GT = window.CA_GATES;                                              // 2.1 import gates (import/ImportGates.js): TEST_10 → confirm → batches ≤ 1,500; NEEDS_GEOCODE rows held
+  const gatesOn = () => !!GT && DF.cfg.IMPORT_GATES !== 'off';
+  const gkey = () => GT.fileKey(pending.filename, pending.rows.length), gates = () => DF.sync.meta('import_gates') || {};
+  const gstate = () => Object.assign(GT.fresh(), gates()[gkey()] || {}), gsave = st => { const all = Object.assign({}, gates()); all[gkey()] = st; return DF.sync.setMeta('import_gates', all); };
 
   // ---- CSV (RFC 4180: quotes, CRLF, BOM) ----
   function parseCsv(text) {
@@ -85,7 +89,7 @@
       const raw = {}; Object.keys(hm.map).forEach(f => { raw[f] = String(cells[hm.map[f]] || '').trim(); });
       const ex = {}; extraCols.forEach(c => { const v = String(cells[c] || '').trim(); if (v) ex[String(head[c]).trim().slice(0, 40)] = v.slice(0, 200); });
       if (Object.keys(ex).length) raw._extra = ex;
-      return check(raw, i + 2, turf, seen);
+      const row = check(raw, i + 2, turf, seen); row.cells = cells.map(v => String(v == null ? '' : v)); return row;
     });
     return { filename, text, head, over: over || null, sample: grid[1] || [], rows, map: hm.map, extraCols, unmapped: hm.unmapped, salesrabbit: hm.salesrabbit, missing: ['address', 'lat', 'lng'].filter(f => hm.map[f] === undefined) };
   }
@@ -115,7 +119,9 @@
     if (created === null) errs.push('bad Date Created');
     if (!errs.length && seen[lead.lead_id]) errs.push('duplicate of line ' + seen[lead.lead_id]);
     if (!errs.length) seen[lead.lead_id] = line;
-    return { line, lead, raw, errors: errs, ok: !errs.length, exists: !!DF.sync.get(lead.lead_id), rep_name: raw._rep_name || '', created: created || '', geo: g ? g.info : null };
+    const out = { line, lead, raw, errors: errs, ok: !errs.length, exists: !!DF.sync.get(lead.lead_id), rep_name: raw._rep_name || '', created: created || '', geo: g ? g.info : null };
+    out.needs_geocode = !!GT && GT.needsGeocode(out);                        // address but no usable pin position: held as NEEDS_GEOCODE, never imported blind
+    return out;
   }
 
   // ---- preview grid ----
@@ -123,20 +129,25 @@
     const box = $('#import-preview'); if (!pending) { box.hidden = true; return; }
     box.hidden = false;
     const all = pending.rows, ok = all.filter(r => r.ok), bad = all.filter(r => !r.ok);
-    const show = filter === 'valid' ? ok : filter === 'invalid' ? bad : all;
+    const geoRows = all.filter(r => r.needs_geocode), gate = gatesOn() ? GT.plan(all, gstate()) : null;
+    const show = filter === 'valid' ? ok : filter === 'invalid' ? bad : filter === 'geo' ? geoRows : all;
     $('#pv-file').textContent = pending.filename + (pending.salesrabbit ? ' · SalesRabbit 19-column format' : ' · mapped: ' + Object.keys(pending.map).filter(f => f[0] !== '_').join(', '));
     $('#pv-tab-all').textContent = 'All (' + all.length + ')'; $('#pv-tab-valid').textContent = 'Valid (' + ok.length + ')'; $('#pv-tab-invalid').textContent = 'Invalid (' + bad.length + ')';
     DF.$$('.pv-tab').forEach(t => t.classList.toggle('active', t.dataset.filter === filter));
-    const dup = $('#pv-dup').value, n = ok.filter(r => !(r.exists && dup === 'skip')).length;
-    $('#pv-submit').disabled = !n; $('#pv-submit').textContent = 'Import ' + n + ' door' + (n === 1 ? '' : 's');
+    const dup = $('#pv-dup').value, n = (gate ? gate.take : ok).filter(r => !(r.exists && dup === 'skip')).length;
+    $('#pv-submit').disabled = !n; $('#pv-submit').textContent = gate ? (gate.stage === 'TEST_10' ? 'Import test: ' + n + ' door' + (n === 1 ? '' : 's') : gate.stage === 'BATCH' ? 'Import batch ' + gate.batchNo + ' of ' + (gate.batchNo - 1 + gate.batches) + ' (' + n + ' doors)' : gate.stage === 'CONFIRM' ? 'Confirm the test first' : 'All imported') : 'Import ' + n + ' door' + (n === 1 ? '' : 's');
+    $('#pv-tab-geo').hidden = !geoRows.length; $('#pv-tab-geo').textContent = 'Needs geocode (' + geoRows.length + ')'; $('#pv-geo-csv').hidden = !geoRows.length;
+    $('#pv-confirm').hidden = !(gate && gate.stage === 'CONFIRM');
+    $('#pv-gate').hidden = !gate && !geoRows.length;
+    $('#pv-gate').textContent = [gate ? gate.note + (gate.stage === 'TEST_10' && gate.batches ? ' · then ' + gate.batches + ' batch' + (gate.batches === 1 ? '' : 'es') + ' of up to ' + GT.G.BATCH_MAX : '') : '', geoRows.length ? geoRows.length + ' row' + (geoRows.length === 1 ? '' : 's') + ' NEEDS_GEOCODE (address but no usable GPS): held, not imported' : ''].filter(Boolean).join(' · ');
     renderMap();
     $('#pv-missing').textContent = pending.missing.length ? 'Missing columns: ' + pending.missing.join(', ') : '';
     $('#pv-body').innerHTML = show.slice(0, 500).map(r => '<tr class="' + (r.ok ? 'ok' : 'bad') + '" data-line="' + r.line + '"><td>' + r.line + '</td><td>' + (r.ok ? (r.exists ? (dup === 'skip' ? 'skip' : 'update') : 'new') : '✕') +
-      '</td><td class="issues">' + DF.esc(r.errors.join('; ')) + (DF.geoimport ? DF.geoimport.badge(r) : '') + '</td><td>' + DF.esc(r.raw.address || '') + (r.raw.apt ? ' ' + DF.esc(r.raw.apt) : '') + '<small>' + DF.esc([r.raw.city, r.raw.state, r.raw.zip].filter(Boolean).join(' ')) + '</small></td><td>' +
+      '</td><td class="issues">' + (r.needs_geocode ? '<b>NEEDS_GEOCODE</b> ' : '') + DF.esc(r.errors.join('; ')) + (DF.geoimport ? DF.geoimport.badge(r) : '') + '</td><td>' + DF.esc(r.raw.address || '') + (r.raw.apt ? ' ' + DF.esc(r.raw.apt) : '') + '<small>' + DF.esc([r.raw.city, r.raw.state, r.raw.zip].filter(Boolean).join(' ')) + '</small></td><td>' +
       DF.esc(r.lead.pack_id || '') + (r.lead.luid ? '<small>' + DF.esc(r.lead.luid) + '</small>' : '') + '</td><td>' + DF.esc(r.lead.assigned_rep_email ? DF.roster.name(r.lead.assigned_rep_email) : 'Unassigned' + (r.rep_name ? ' (' + r.rep_name + ')' : '')) +
       '</td></tr>').join('') + (show.length > 500 ? '<tr><td colspan="6">First 500 of ' + show.length + ' rows shown</td></tr>' : '');
     DF.bus.emit('import:rendered', pending);
-    return { all: all.length, valid: ok.length, invalid: bad.length, shown: Math.min(show.length, 500) };
+    return { all: all.length, valid: ok.length, invalid: bad.length, shown: Math.min(show.length, 500), gate: gate && gate.stage, take: gate ? gate.take.length : ok.length, held: geoRows.length };
   }
   // ---- 1 · Columns: what each column in the file goes to; change one → the whole file is re-checked ----
   function renderMap() {
@@ -167,12 +178,17 @@
     $('#pv-assign').innerHTML = '<option value="">Assign Unassigned rows to…</option>' + reps().map(r => '<option value="' + DF.esc(r.key) + '">' + DF.esc(r.name) + '</option>').join('');
     return renderPreview();
   }
+  async function confirmTest() { if (!pending || !gatesOn() || !DF.isManager()) return null; await gsave(GT.confirm(gstate())); return renderPreview(); }
+  function geocodeCsv() { return pending ? GT.geocodeCsv(pending.rows.map(r => Object.assign({}, r, { cells: r.cells })), pending.head) : ''; }
+  function downloadGeocode() { const csv = geocodeCsv(); if (csv) download(csv, 'Canvassing_NEEDS_GEOCODE_' + new Date().toISOString().slice(0, 10) + '.csv'); return csv; }
   async function submit() {
     if (!pending || !DF.isManager()) return null;
-    const ok = pending.rows.filter(r => r.ok), id = 'imp-' + Date.now().toString(36), dup = $('#pv-dup').value === 'skip' ? 'skip' : 'update';
+    const gate = gatesOn() ? GT.plan(pending.rows, gstate()) : null;
+    if (gate && !gate.take.length) return null;                              // CONFIRM / DONE: nothing to import
+    const ok = gate ? gate.take : pending.rows.filter(r => r.ok), id = 'imp-' + Date.now().toString(36), dup = $('#pv-dup').value === 'skip' ? 'skip' : 'update';
     const rep = await DF.sync.importRows(ok.map(r => Object.assign({}, r.lead, { updated_at: '', campaign: r.raw.campaign || DF.cfg.DEFAULT_CAMPAIGN })), { source: 'csv', dup, push: true, importId: id });
     const rec = { id, status: rep.rejected.length ? 'Failed rows' : pending.rows.length > ok.length ? 'Completed with errors' : 'Completed', created: new Date().toISOString(),
-      file: pending.filename, by: DF.auth.id, valid: ok.length, submitted: pending.rows.length, processed: rep.added + rep.updated, added: rep.added, updated: rep.updated, skipped: rep.skipped, ids: rep.ids, updatedIds: rep.updatedIds, geo: DF.geoimport ? DF.geoimport.summary(ok) : null };
+      file: pending.filename, by: DF.auth.id, gate: gate ? { key: gkey(), stage: gate.stage, batch: gate.batchNo || 0, lines: ok.map(r => r.line) } : undefined, valid: ok.length, submitted: pending.rows.length, processed: rep.added + rep.updated, added: rep.added, updated: rep.updated, skipped: rep.skipped, ids: rep.ids, updatedIds: rep.updatedIds, geo: DF.geoimport ? DF.geoimport.summary(ok) : null };
     await DF.sync.setMeta('imp_before_' + id, rep.before);
     await DF.sync.setMeta('imports', [rec].concat(history()).slice(0, 200));
     DF.sync.flush();
@@ -180,7 +196,13 @@
     $('#import-report').insertAdjacentHTML('beforeend', ' <button type="button" class="btn" id="imp-undo-now">Undo import</button>');
     $('#imp-undo-now').addEventListener('click', () => undoImport(0));
     if (DF.geoimport) { DF.geoimport.reset(); $('#import-report').insertAdjacentHTML('beforeend', DF.geoimport.reportHtml(rec.geo)); }
-    pending = null; renderPreview(); renderHistory();
+    let more = false;
+    if (gate) {                                                               // the next gate step stays open in the same preview
+      await gsave(GT.record(gstate(), gate.stage, ok)); const text = pending.text, fn = pending.filename, over = pending.over;
+      pending = analyze(text, fn, over); const nx = GT.plan(pending.rows, gstate()); more = nx.stage !== 'DONE' || nx.held.length > 0;
+      $('#import-report').insertAdjacentHTML('beforeend', ' · ' + (nx.stage === 'CONFIRM' ? 'look at these doors on the map, then confirm to continue' : nx.stage === 'BATCH' ? 'next: ' + nx.note : nx.held.length ? nx.held.length + ' rows still need geocoding' : 'file complete'));
+    }
+    if (!more) pending = null; renderPreview(); renderHistory();
     DF.toast(rec.processed + ' pins on the map');
     return rec;
   }
@@ -207,6 +229,11 @@
     const h = history(), rec = h[i]; if (!rec || !DF.isManager() || rec.status === 'Undone') return 0;
     const n = DF.sync.removeMany(rec.ids || [], 'undo import ' + rec.id).length, before = DF.sync.meta('imp_before_' + rec.id) || {};
     const back = Object.values(before); if (back.length) await DF.sync.restore(back.map(r => Object.assign({}, r, { updated_at: new Date().toISOString() })));
+    if (rec.gate && GT) {                                                      // an undone gate step is re-doable: its rows go back to pending
+      const g = gates(), st = Object.assign(GT.fresh(), g[rec.gate.key] || {}); st.lines = st.lines.filter(l => !rec.gate.lines.includes(l));
+      if (rec.gate.stage === 'TEST_10') { st.test_done = false; st.confirmed = false; } else if (rec.gate.stage === 'BATCH') st.batches = Math.max(0, st.batches - 1);
+      g[rec.gate.key] = st; await DF.sync.setMeta('import_gates', g);
+    }
     rec.status = 'Undone'; rec.undone = { removed: n, restored: back.length, at: new Date().toISOString() }; await DF.sync.setMeta('imports', h);
     DF.sync.flush(); renderHistory(); DF.map.refresh(); $('#import-report').textContent = rec.file + ' undone: ' + n + ' doors removed · ' + back.length + ' put back';
     DF.toast('Import undone: ' + n + ' removed, ' + back.length + ' put back'); return { removed: n, restored: back.length };
@@ -256,12 +283,14 @@
     DF.$$('.pv-tab').forEach(t => t.addEventListener('click', () => { filter = t.dataset.filter; renderPreview(); }));
     $('#pv-assign').addEventListener('change', e => assignBlanks(e.target.value));
     $('#pv-submit').addEventListener('click', submit);
+    $('#pv-confirm').addEventListener('click', confirmTest);
+    $('#pv-geo-csv').addEventListener('click', () => downloadGeocode());
     $('#pv-cancel').addEventListener('click', () => { pending = null; if (DF.geoimport) DF.geoimport.reset(); renderPreview(); });
     $('#pv-dup').addEventListener('change', renderPreview);
     $('#clear-turf').addEventListener('click', clearTurf);
     DF.bus.on('tab:changed', t => { if (t === 'admin') renderHistory(); });
   }
 
-  DF.imports = { init, reps, deleteBatch, undoImport, remap, renderHistory, exportSalesRabbit, clearTurf, exportCsv, exportRows, renderCampaignSelect, SR_HEADERS, parseCsv, mapHeaders, analyze, parseDate, preview, submit, assignBlanks, history, sampleCsv, renderPreview,
+  DF.imports = { init, confirmTest, geocodeCsv, downloadGeocode, gatePlan: () => (pending && gatesOn() ? GT.plan(pending.rows, gstate()) : null), reps, deleteBatch, undoImport, remap, renderHistory, exportSalesRabbit, clearTurf, exportCsv, exportRows, renderCampaignSelect, SR_HEADERS, parseCsv, mapHeaders, analyze, parseDate, preview, submit, assignBlanks, history, sampleCsv, renderPreview,
     setFilter: f => { filter = f; return renderPreview(); }, pending: () => pending };
 })();

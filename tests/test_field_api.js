@@ -11,7 +11,7 @@ const DFhash = eval('(' + /DF\.hash = (s => \{[\s\S]*?\});/.exec(fs.readFileSync
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 console.log('Doorway Field API (server/FieldApi.gs on the Apps Script mock)');
-const G = makeGas({ OWNER_ID: 'owner-1', OWNER_NAME: 'Test Owner', FIELD_EXPORTS_FOLDER_ID: 'folder-test', FIELD_OWNER_PIN: '2580' });
+const G = makeGas({ OWNER_ID: 'owner-1', OWNER_NAME: 'Test Owner', FIELD_EXPORTS_FOLDER_ID: 'folder-test', FIELD_OWNER_PIN: '2580', PULL_OVERLAP_MS: '0' });   // 0: this suite checks exact `since` windows; the default 10 s overlap is tested in test_pull_cursor.js
 fs.readdirSync(path.dirname(SRV)).filter(f => /\.gs$/.test(f)).sort().forEach(f => G.load(path.join(path.dirname(SRV), f)));   // one Apps Script project = every .gs file
 const LL = { lat: 43.44, lng: -70.77, address: '1 TEST ST' };
 const post = b => JSON.parse(G.ctx.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
@@ -20,8 +20,8 @@ const ev = (o) => Object.assign({ event_id: 'E-' + crypto.randomUUID(), device_t
 
 G.ctx.fieldSetup();
 const owner = tab('Roster')[1];
-ok(G.store.FIELD_DB_SHEET_ID && Object.keys(G.books[G.store.FIELD_DB_SHEET_ID]._sheets).join() === 'Roster,Invites,Sessions,Events,Events_GPS,Leads,Meta,ApiKeys,Webhook_Queue' && !('FIELD_OWNER_PIN' in G.store),
-  'fieldSetup: Canvassing_App_DB in the exports folder, 7 tabs (1.2.2: + Events_GPS), FIELD_OWNER_PIN hashed then deleted');
+ok(G.store.FIELD_DB_SHEET_ID && Object.keys(G.books[G.store.FIELD_DB_SHEET_ID]._sheets).join() === 'Roster,Invites,Sessions,Events,Events_GPS,Leads,Meta,ApiKeys,Webhook_Queue,Knocks' && !('FIELD_OWNER_PIN' in G.store),
+  'fieldSetup: Canvassing_App_DB in the exports folder, 7 tabs (1.2.2: + Events_GPS; 2.1: + Knocks), FIELD_OWNER_PIN hashed then deleted');
 ok(owner[0] === 'owner-1' && owner[2] === 'Owner' && owner[6] === DFhash('owner-1:2580') && G.ctx.faPinHash_('x:1') === DFhash('x:1'), 'server PIN hash == client DF.hash (parity)');
 ok(JSON.parse(G.ctx.doGet().getContent()).version === G.ctx.FIELD_API_VERSION && post('{bad').error === 'bad_json', 'doGet health + bad JSON refused');
 ok(post({ events: [ev({ type: 'status', lead_id: 'L1', patch: { status_code: 'NI' } })] }).error === 'auth' && post({ session: 'nope', events: [] }).error === 'auth', 'sync without a valid session → auth (nothing written)');
@@ -99,12 +99,12 @@ const hdr0 = tab('Roster')[0].slice(); tab('Roster')[0].length = 9; G.ctx.fieldS
 ok(hdr0[9] === 'emails' && tab('Roster')[0][9] === 'emails' && G.ctx.fieldEmailReport().some(l => /mapped → agent-2/.test(l)), 'fieldSetup re-run adds the missing Roster.emails header; fieldEmailReport lists email assignments');
 
 // 1.2.2: a held script lock answers JSON busy (never Google's HTML error page); Blitz Board skips rows older than day start − 1 h before JSON.parse (ISO or Date cells)
-G.ctx.__lockBusy = true; const busy = post({ session: a2, events: [] }); G.ctx.__lockBusy = false;
-const kb0 = me2(post({ session: a2, day_start: day0, events: [] }).board), evT = tab('Events'), old = new Date(Date.now() - 3 * 864e5).toISOString();
-evT.push(['E-old', 'status', 'L-FI', 'agent-2', 'Alpha', ago(20), old, JSON.stringify({ to: 'NH1', device_ts: ago(20), source: 'tap' })]);       // stale server_ts: must be skipped
-evT.push(['E-dt', 'status', 'L-FI', 'agent-2', 'Alpha', ago(25), new Date(Date.now() - 25 * 6e4), JSON.stringify({ to: 'NH2', device_ts: ago(25), source: 'tap' })]);   // Date-typed cell: still counted
+G.ctx.__lockBusy = true; const busy = post({ session: a2, events: [ev({ type: 'ping' })] }), pullBusy = post({ session: a2, events: [] }); G.ctx.__lockBusy = false;   // 2.1: only a sync that WRITES waits for the lock; a pull-only sync never does
+const kb0 = me2(post({ session: a2, day_start: day0, events: [] }).board), knT = tab('Knocks'), oldMs = Date.now() - 3 * 864e5, msAgo = m => Date.now() - m * 6e4;
+knT.splice(1, 0, [oldMs, 'E-old', 'status', 'agent-2', 'L-FI', 'NH1', msAgo(20), 'tap', '']);                  // stale server_ms: outside the board window, must be skipped (2.1: board reads the Knocks log)
+knT.push([msAgo(25), 'E-dt', 'status', 'agent-2', 'L-FI', 'NH2', msAgo(25), 'tap', '']);                           // a recent row: still counted
 const kb1 = me2(post({ session: a2, day_start: day0, events: [] }).board);
-ok(busy.ok === false && busy.error === 'busy' && busy.retry_ms === 5000 && kb1.knocks === kb0.knocks + 1, '1.2.2: lock busy → JSON {error:"busy", retry_ms}; board pre-filter skips stale rows, counts Date-typed server_ts', { busy, kb0, kb1 });
+ok(busy.ok === false && busy.error === 'busy' && busy.retry_ms === 5000 && pullBusy.ok === true && kb1.knocks === kb0.knocks + 1, '1.2.2: lock busy → JSON {error:"busy", retry_ms}; a pull-only sync is never blocked; the board window skips stale Knocks rows', { busy, kb0, kb1 });
 
 for (let i = 0; i < 5; i++) post({ action: 'pin_login', rep_id: 'agent-1', pin_hash: DFhash('agent-1:000' + i) });
 ok(post({ action: 'pin_login', rep_id: 'agent-1', pin_hash: DFhash('agent-1:1357') }).error === 'locked', '5 wrong PINs → locked for 15 minutes (even the right PIN)');

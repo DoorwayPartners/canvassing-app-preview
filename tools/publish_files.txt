@@ -22,6 +22,16 @@ tests/scan_app.js
 tests/test_canvass_api.js
 tests/test_field_api.js
 tests/test_field_api_v122.js
+tests/test_pull_cursor.js
+tests/test_server_identity.js
+tests/test_store_scale.js
+tests/test_import_gates.js
+tests/fixtures/server_v340
+tools/bench_sync.js
+tools/loadtest.js
+tools/loadtest.sh
+tools/loadtest_gate.js
+tools/loadtest_capacity.js
 tests/test_demo_doors.js
 tests/e2e
 tests/test_geo_import.js

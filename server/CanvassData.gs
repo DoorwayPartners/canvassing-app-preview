@@ -9,34 +9,7 @@ function cdStr_(v) { return v instanceof Date ? v.toISOString() : String(v == nu
 function cdParse_(s) { try { return JSON.parse(s); } catch (e) { return null; } }
 function cdKnock_(to) { return !!FA.KNOCK[to]; }
 
-// ---------- leaderboard: per rep doors (one per door per day), contacts, sales; field taps only (bulk + undone taps don't count) ----------
-function cdRepStats_(rows, fresh, fromMs) {
-  var undone = {}, by = {}, seen = {};
-  var list = [];
-  rows.forEach(function (x) {
-    if (x.type !== 'status' && x.type !== 'undo') return;
-    var e = cdParse_(x.json); if (!e) return; e.rep = x.rep; list.push(e);
-  });
-  fresh.forEach(function (e) { list.push(e); });
-  list.forEach(function (e) { if (e.undo_of) undone[e.undo_of] = 1; });
-  list.forEach(function (e) {
-    if (e.type === 'undo' || e.undo_of || undone[e.event_id] || e.source === 'bulk' || !cdKnock_(e.to)) return;
-    var ms = Date.parse(e.device_ts || ''); if (!(ms >= fromMs)) return;
-    var day = new Date(ms).toISOString().slice(0, 10), k = e.rep + '|' + e.lead_id + '|' + day;
-    var o = by[e.rep] = by[e.rep] || { rep: e.rep, doors: 0, contacts: 0, sales: 0 };
-    if (!seen[k]) { seen[k] = 1; o.doors++; }
-    if (FA.CONTACT[e.to] && !seen[k + '|c']) { seen[k + '|c'] = 1; o.contacts++; }
-    if (e.to === 'SOLD' && !seen[k + '|s']) { seen[k + '|s'] = 1; o.sales++; }
-  });
-  return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.sales - a.sales || b.doors - a.doors; });
-}
-function cdLeaderboard_(rows, fresh, dayStart, weekStart, now) {
-  var d = Date.parse(dayStart || ''), w = Date.parse(weekStart || '');
-  if (!(d > now - 36 * 36e5 && d <= now)) d = now - 24 * 36e5;
-  if (!(w > now - 8 * 864e5 && w <= now)) w = now - 7 * 864e5;
-  var fr = fresh || [];
-  return { today: cdRepStats_(rows, fr, d), week: cdRepStats_(rows, fr, w), at: faIso_(now) };
-}
+// ---------- leaderboard: moved to FieldStore.gs (fsStats_ over the Knocks log): per rep doors (one per door per day), contacts, sales; field taps only ----------
 
 // ---------- owner events: api_key (hash only), api_key_revoke, webhook (url + signing secret) ----------
 function cdOwnerEvent_(e, who, ts) {

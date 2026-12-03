@@ -74,7 +74,7 @@
     try { await new Promise(r => { const q = indexedDB.deleteDatabase(DF.cfg.DB_NAME); q.onsuccess = q.onerror = q.onblocked = r; }); } catch (e) { /* ignore */ }
     location.reload();
   }
-  DF.demo = { PINS, ROSTER, reset, post, server: S, flushWebhooks: () => S.cdFlushWebhooks && S.cdFlushWebhooks() };
+  DF.demo = { PINS, ROSTER, reset, post, server: S, props: gas.G.PropertiesService.getScriptProperties(), flushWebhooks: () => S.cdFlushWebhooks && S.cdFlushWebhooks() };
   document.addEventListener('DOMContentLoaded', () => {
     const foot = DF.$('.signin-foot');
     if (foot) { const p = document.createElement('p'); p.className = 'demo-hint'; p.textContent = 'Preview with fake data. PINs: Demo Owner 123456 · Morgan Manager 333333 · Avery Rep 111111 · Blake Rep 222222'; foot.after(p); }

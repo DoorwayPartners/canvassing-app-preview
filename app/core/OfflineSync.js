@@ -21,7 +21,7 @@
   applyStatuses();
 
   const leads = new Map(), queue = new Map();
-  let events = [], meta = {}, db = null, flushTimer = null, flushing = false, autoId = 0;
+  let events = [], meta = {}, db = null, flushTimer = null, flushing = false, autoId = 0, lastOk = 0, lastTry = 0, quiet = 0, slow = 1, rerun = false;   // 2.1 scheduler state: last good sync, quiet pulls in a row, server-slowness factor
 
   // ---- schema ----
   const normAddr = s => String(s || '').toUpperCase().replace(/[.,#]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -118,6 +118,7 @@
     events.push(ev); queue.set(ev.event_id, ev);
     Promise.resolve().then(() => Promise.all([putMany('events', [ev]), putMany('queue', [ev])])).catch(e => console.error('[DF] idb', e));
     if (queue.size >= 25) scheduleFlush(1500);                             // v2.4.2: batched (120 s / screen-off / manual Sync), not per tap
+    else if (queue.size === 1 && autoId && !flushing) plan();             // 2.1: the first queued tap starts the (jittered) push countdown
     return ev;
   }
   function mutate(id, patch, type, extra) {
@@ -156,17 +157,18 @@
   const weekStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString(); };   // Monday 00:00 local
   let busyMs = 0;                                                       // v2.6.1: server busy backoff (5 s → 10 → 20 … ≤ 60 s, jittered)
   async function flush(opts) {
-    if (flushing) return { skipped: true };
+    if (flushing) { if (DF.currentTab === 'board') rerun = true; return { skipped: true }; }   // 2.1: the Board tab asked while a sync ran → one more right after, so it gets fresh totals
     if (!syncUrl() || navigator.onLine === false) { DF.bus.emit('sync:state', !syncUrl() ? 'local' : queue.size ? 'pending' : 'offline'); return { skipped: true }; }   // 'local' = no Sync URL at all, never just offline
-    flushing = true; DF.bus.emit('sync:state', 'syncing');
-    const batch = Array.from(queue.values()).slice(0, 200);
+    flushing = true; DF.bus.emit('sync:state', 'syncing'); const t0 = lastTry = Date.now();
+    const batch = Array.from(queue.values()).slice(0, 200); let morePages = false, failed = false;
     try {
-      const payload = JSON.stringify({ action: 'sync', org_id: DF.cfg.ORG_ID, rep: DF.auth.id, session: (DF.store.get('session', null) || {}).token || '', since: meta.since || '', day_start: new Date(new Date().setHours(0, 0, 0, 0)).toISOString(), week_start: weekStart(), events: batch });
+      const payload = JSON.stringify({ action: 'sync', org_id: DF.cfg.ORG_ID, rep: DF.auth.id, session: (DF.store.get('session', null) || {}).token || '', since: meta.since || '', cursor: meta.pull_cursor || '', day_start: new Date(new Date().setHours(0, 0, 0, 0)).toISOString(), week_start: weekStart(), events: batch,
+        want: DF.currentTab === 'board' ? undefined : [] });   // 2.1: the team board + leaderboard cost the server a read, so only ask for them while the Board tab is open (it also syncs when opened)
       const res = await fetch(syncUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload,
         keepalive: !!(opts && opts.hidden) && payload.length < 60000 });   // screen-off flush survives the app going to the background
       const j = await res.json();
       if (!j.ok && j.error === 'auth') DF.bus.emit('sync:auth');                          // no / expired session: the app asks for the PIN again
-      if (!j.ok && j.error === 'busy') { busyMs = Math.min(60000, Math.max(+j.retry_ms || 5000, busyMs * 2 || 0)); throw new Error('busy'); }   // v2.6.1: API 1.2.2 lock busy → retry with backoff
+      if (!j.ok && j.error === 'busy') { busyMs = Math.min(60000, Math.max(+j.retry_ms || 5000, busyMs * 2 || 0)); slow = Math.min(3, slow * 1.5); throw new Error('busy'); }   // v2.6.1: API 1.2.2 lock busy → retry with backoff
       if (!j.ok) throw new Error(j.error || 'sync refused');
       busyMs = 0;
       const acc = j.accepted || batch.map(e => e.event_id);
@@ -183,25 +185,41 @@
       }
       if (j.roster_conflicts || j.pin_rejected) DF.toast(j.pin_rejected ? 'PIN not saved: new PINs must be exactly 6 digits' : 'Roster: a newer server copy was kept for ' + j.roster_conflicts.length + ' rep(s)');   // API 1.2.2
       if (Array.isArray(j.campaigns) && j.campaigns.length) await setMeta('campaigns', j.campaigns);
-      if (j.server_ts) await setMeta('since', j.server_ts);
+      if (j.more && j.cursor) { await setMeta('pull_cursor', j.cursor); if (!meta.pull_ts) await setMeta('pull_ts', j.server_ts || ''); morePages = true; }   // 2.1: a full page → ask for the next one; `since` stays put until the pull is complete
+      else { if (j.server_ts || meta.pull_ts) await setMeta('since', meta.pull_ts || j.server_ts); if (meta.pull_cursor) { await setMeta('pull_cursor', ''); await setMeta('pull_ts', ''); } }
+      lastOk = Date.now(); const rtt = lastOk - t0; slow = rtt > 4000 ? Math.min(3, slow * 1.5) : Math.max(1, slow / 1.5);   // adaptive: a slow server (4 s+) stretches the intervals, a quick one relaxes them again
+      quiet = !morePages && !batch.length && !(j.leads || []).length && !(j.gone || []).length ? Math.min(quiet + 1, 3) : 0;   // nothing happened: pull a little less often (max ×3.4)
       DF.bus.emit('sync:state', queue.size ? 'pending' : 'synced');
       return { sent: batch.length, accepted: acc.length };
-    } catch (e) { if (String(e.message || e) !== 'busy') busyMs = 0; DF.bus.emit('sync:state', 'offline'); return { error: String(e.message || e) }; }
-    finally { flushing = false; if (busyMs && navigator.onLine !== false && syncUrl()) scheduleFlush(busyMs + Math.round(Math.random() * 1000)); else if (queue.size && navigator.onLine !== false && syncUrl()) scheduleFlush(15000); }
+    } catch (e) { failed = true; if (String(e.message || e) !== 'busy') busyMs = 0; DF.bus.emit('sync:state', 'offline'); return { error: String(e.message || e) }; }
+    finally { flushing = false; const again = rerun; rerun = false; if (morePages) scheduleFlush(250); else if (again) scheduleFlush(200); else if (busyMs && navigator.onLine !== false && syncUrl()) scheduleFlush(busyMs + Math.round(Math.random() * 1000)); else if (failed && queue.size && navigator.onLine !== false && syncUrl()) scheduleFlush(jit(15000)); else plan(); }
   }
   function scheduleFlush(ms) { clearTimeout(flushTimer); flushTimer = 0; if (document.visibilityState === 'hidden') return; flushTimer = setTimeout(flush, ms); }
+  // ---- 2.1 sync scheduler (200+ phones share one server): one jittered timer chain, no fixed interval ----
+  //   · taps waiting in the outbox → push after PUSH_EVERY_MS (default FLUSH_EVERY_MS, 2 min), counted from the FIRST waiting tap
+  //   · nothing waiting → no request at all until the next pull is due: PULL_EVERY_MS (5 min), stretched ×1.5 per quiet pull (max ×3.4) and ×1.5 while the server is slow (4 s+)
+  //   · every delay is randomised ±SYNC_JITTER (25%) so phones that opened together drift apart; foreground / focus / online sync at once (at most one per 20 s)
+  //   · hidden → one keepalive push if anything is queued, then no timers at all (Power.js battery rule, e2e_batt)
+  const jit = ms => Math.max(1000, Math.round(ms * (1 + (Math.random() * 2 - 1) * (DF.cfg.SYNC_JITTER == null ? 0.25 : DF.cfg.SYNC_JITTER))));
+  const pushMs = () => (DF.cfg.PUSH_EVERY_MS || DF.cfg.FLUSH_EVERY_MS || 120000) * slow, pullMs = () => (DF.cfg.PULL_EVERY_MS || 300000) * Math.pow(1.5, quiet) * slow;
+  function plan() {
+    if (!autoId || document.visibilityState === 'hidden' || flushing || !syncUrl() || navigator.onLine === false) return;
+    const sinceTry = Date.now() - lastTry;                                 // pull delay counts from the last ATTEMPT, so a dead server is not hammered
+    scheduleFlush(queue.size ? (queue.size >= 25 ? 1500 : jit(pushMs())) : Math.max(1000, jit(pullMs()) - sinceTry));
+  }
+  function soon() { if (queue.size || Date.now() - lastOk > 20000) flush(); else plan(); }
   function startAuto() {
     window.addEventListener('online', () => flush());
     window.addEventListener('offline', () => DF.bus.emit('sync:state', 'offline'));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         if (queue.size) flush({ hidden: true });
-        clearInterval(autoId); autoId = 0; clearTimeout(flushTimer); flushTimer = 0;
-      } else { if (!autoId) autoId = setInterval(flush, DF.cfg.FLUSH_EVERY_MS); flush(); }
+        autoId = 0; clearTimeout(flushTimer); flushTimer = 0;
+      } else { autoId = 1; soon(); }
     });
-    window.addEventListener('focus', () => flush());
+    window.addEventListener('focus', () => soon());
     window.addEventListener('pageshow', e => { if (e.persisted) flush(); });   // PWA resumed from the back-forward cache: pull + push at once
-    autoId = setInterval(flush, DF.cfg.FLUSH_EVERY_MS);
+    autoId = 1;
     flush();
   }
 

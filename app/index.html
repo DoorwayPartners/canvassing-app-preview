@@ -39,6 +39,7 @@
   <script src="import/Geocoders.js" defer></script>
   <script src="import/CsvFormat.js" defer></script>
   <script src="import/GeoImport.js" defer></script>
+  <script src="import/ImportGates.js" defer></script>
   <script src="import/GeoBridge.js" defer></script>
   <script src="core/OfflineSync.js" defer></script>
   <script src="core/Auth.js" defer></script>
@@ -185,15 +186,15 @@
       <div id="drop-zone" class="drop-zone" role="button" tabindex="0">Tap to choose a CSV<small>or drop it here</small></div>
       <input id="csv-input" type="file" accept=".csv,text/csv" hidden>
       <section id="import-preview" class="preview" hidden>
-        <p id="pv-file" class="pv-file"></p><p id="pv-missing" class="rejects"></p>
+        <p id="pv-file" class="pv-file"></p><p id="pv-missing" class="rejects"></p><p id="pv-gate" class="pv-file" hidden></p>
         <h4>1 · Columns</h4><div class="pv-scroll"><table class="grid map-table"><thead><tr><th>Column in file</th><th>Goes to</th><th>Example</th></tr></thead><tbody id="pv-map"></tbody></table></div>
         <h4>2 · Check</h4>
-        <div class="pv-tabs"><button type="button" class="pv-tab" id="pv-tab-all" data-filter="all">All</button><button type="button" class="pv-tab" id="pv-tab-valid" data-filter="valid">Valid</button><button type="button" class="pv-tab" id="pv-tab-invalid" data-filter="invalid">Invalid</button></div>
+        <div class="pv-tabs"><button type="button" class="pv-tab" id="pv-tab-all" data-filter="all">All</button><button type="button" class="pv-tab" id="pv-tab-valid" data-filter="valid">Valid</button><button type="button" class="pv-tab" id="pv-tab-invalid" data-filter="invalid">Invalid</button><button type="button" class="pv-tab" id="pv-tab-geo" data-filter="geo" hidden>Needs geocode</button></div>
         <div class="pv-scroll"><table class="grid"><thead><tr><th>Line</th><th>Result</th><th>Issues</th><th>Address</th><th>Pack</th><th>Assigned to</th></tr></thead><tbody id="pv-body"></tbody></table></div>
         <h4>3 · Choose</h4>
         <div class="pv-actions"><label>Doors already on the map <select id="pv-dup"><option value="update">Update them</option><option value="skip">Skip them</option></select></label>
           <label>Assign <select id="pv-assign"></select></label></div>
-        <div class="pv-actions"><button type="button" class="btn" id="pv-cancel">Cancel</button><button type="button" class="btn primary" id="pv-submit">Import</button></div>
+        <div class="pv-actions"><button type="button" class="btn" id="pv-cancel">Cancel</button><button type="button" class="btn" id="pv-geo-csv" hidden>Download rows to geocode</button><button type="button" class="btn" id="pv-confirm" hidden>Test looks right: continue</button><button type="button" class="btn primary" id="pv-submit">Import</button></div>
       </section>
       <div id="import-report" class="report"></div>
     </div>

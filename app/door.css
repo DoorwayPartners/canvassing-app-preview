@@ -9,7 +9,7 @@
 .doorgrid .dispo.top i { font-size: 22px; }
 .doorgrid .dispo.top span { font-size: 13px; }
 .doorgrid .dispo.top:active { transform: translateY(1px); box-shadow: none; }
-.doorgrid .dispo.top.on { outline: 3px solid #1d1d1f; outline-offset: 1px; }
+.doorgrid .dispo.top.on { outline: 3px solid var(--ink); outline-offset: 1px; }
 .doorgrid .dispo.top.on i::after { content: ' ✓'; font-size: 14px; }
 .doorgrid .dispo.more-btn { display: flex; flex-direction: row; width: 100%; margin-top: 8px; min-height: 34px; gap: 8px; background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); }
 .doorgrid .dispo.more-btn[aria-expanded="true"] { background: var(--fill); }
@@ -39,7 +39,7 @@
 .bk-act i { font-style: normal; font-size: 20px; line-height: 1; }
 .bk-act span { font-size: 11.5px; line-height: 1.1; text-align: center; }
 .bk-act.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
-.bk-act.danger { color: var(--on-bad); border-color: #f0b4b4; }
+.bk-act.danger { color: var(--on-bad); border-color: var(--danger-line); }
 .bk-panel:empty { display: none; }
 .bk-panel { margin-top: 8px; }
 .bk-panel select { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 15px; background: var(--surface); }
@@ -53,8 +53,8 @@
 .pill.add { font-size: 24px; line-height: 1; }
 .xhair { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 7; pointer-events: none; }
 .xhair[hidden], .xhair-bar[hidden] { display: none; }
-.xhair i { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border: 2.5px solid #e31b23; border-radius: 50%; box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; }
-.xhair i::before, .xhair i::after { content: ''; position: absolute; background: #e31b23; box-shadow: 0 0 0 1px #fff; }
+.xhair i { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border: 2.5px solid var(--brand); border-radius: 50%; box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; }
+.xhair i::before, .xhair i::after { content: ''; position: absolute; background: var(--brand); box-shadow: 0 0 0 1px #fff; }
 .xhair i::before { left: 50%; top: -12px; bottom: -12px; width: 2px; margin-left: -1px; }
 .xhair i::after { top: 50%; left: -12px; right: -12px; height: 2px; margin-top: -1px; }
 .xhair-bar { position: absolute; left: 12px; right: 12px; bottom: 14px; z-index: 12; display: flex; gap: 8px; }

@@ -1,0 +1,30 @@
+{
+  "appName": "Summit Door Sales",
+  "shortName": "Summit",
+  "productName": "",
+  "company": "Summit Solar Co.",
+  "initials": "SS",
+  "logoMark": "house",
+  "login": {
+    "title": "Welcome back",
+    "subtitle": "Pick your name and enter your PIN",
+    "footer": "Summit Door Sales"
+  },
+  "colors": {
+    "primary": "#1f3a68",
+    "primaryInk": "#ffffff",
+    "ink": "#14213d",
+    "muted": "#5c6784",
+    "line": "#dde2ec",
+    "bg": "#ffffff",
+    "soft": "#f2f4f9",
+    "theme": "#1f3a68"
+  },
+  "font": {
+    "family": "\"Avenir Next\", \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+    "heading": "Georgia, \"Times New Roman\", serif"
+  },
+  "map": {
+    "lasso": "@primary"
+  }
+}

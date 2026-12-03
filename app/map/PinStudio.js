@@ -70,7 +70,7 @@
     const s = draft();
     DF.$('#ps-title').textContent = s.label;
     DF.$('#ps-preview').src = pinUrl(s, '#ffffff');
-    DF.$('#ps-preview-rep').src = pinUrl(s, DF.auth.color || '#e31b23');
+    DF.$('#ps-preview-rep').src = pinUrl(s, DF.auth.color || '#ffffff');
     DF.$$('#ps-icons button').forEach(b => b.classList.toggle('on', b.dataset.icon === s.icon));
     DF.$$('#ps-swatches button').forEach(b => b.classList.toggle('on', b.dataset.color.toLowerCase() === String(s.color).toLowerCase()));
     const pv = row() && DF.$('.pin-pv img', row()); if (pv) pv.src = pinUrl(s, '#ffffff');

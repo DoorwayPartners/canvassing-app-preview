@@ -7,7 +7,6 @@ README.md
 .github/workflows/fast-deploy.yml
 .github/workflows/full-suite.yml
 app
-server
 tools/ship.sh
 tools/brand.js
 tools/bundle_server.js
@@ -33,6 +32,7 @@ tools/loadtest.sh
 tools/loadtest_gate.js
 tools/loadtest_capacity.js
 tests/test_demo_doors.js
+tests/test_access_campaigns.js
 tests/e2e
 tests/test_geo_import.js
 tools/make_geo_test_csvs.js

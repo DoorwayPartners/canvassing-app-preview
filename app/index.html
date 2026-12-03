@@ -11,8 +11,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Turf Signal</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="brand/turfsignal/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="brand/turfsignal/apple-touch-icon.png">
+  <link rel="icon" href="themes/turfsignal/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="themes/turfsignal/apple-touch-icon.png">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="styles-v2.css">
@@ -21,11 +21,12 @@
   <link rel="stylesheet" href="import/geo.css">
   <link rel="stylesheet" href="map-layers.css">
   <link rel="stylesheet" href="ui-layout.css">
-  <link rel="stylesheet" href="brand/turfsignal/theme.css" id="brand-css">
+  <link rel="stylesheet" href="themes/turfsignal/theme.css" id="brand-css">
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous" defer></script>
-  <script src="brand/brands.js" defer></script>
+  <script src="themes/themes.js" defer></script>
   <script src="config.env.js" defer></script><!-- persistent runtime endpoints (published host only; a 404 here is normal locally) -->
   <script src="config.public.js" defer></script>
+  <script src="config/copy.js" defer></script>
   <script src="core/app.js" defer></script>
   <script src="core/DataStore.js" defer></script><!-- mock (default) or Supabase (?backend=supabase): picks where the data lives -->
   <script src="core/Power.js" defer></script>
@@ -70,6 +71,7 @@
   <script src="ui/AdminRoster.js" defer></script>
   <script src="ui/Connect.js" defer></script>
   <script src="ui/AccessForm.js" defer></script>
+  <script src="ui/AccessCampaigns.js" defer></script>
   <script src="ui/Access.js" defer></script>
   <script src="ui/Platform.js" defer></script>
   <script src="map/PinStudio.js" defer></script>
@@ -85,7 +87,8 @@
   <section id="view-map" class="view active" aria-label="Map">
     <div id="map"></div>
     <header class="topbar">
-      <span class="brand"><img class="brand-logo" id="brand-logo" src="brand/doorway/logo.svg" alt=""><span class="brand-name" id="brand-name">Canvassing App</span></span>
+      <span class="brand"><img class="brand-logo" id="brand-logo" src="themes/turfsignal/mark.svg" alt=""><span class="brand-name" id="brand-name"></span></span>
+      <span class="org-badge" id="org-badge" hidden><img class="org-logo" id="org-logo" alt=""><span class="org-name" id="org-name"></span></span>
       <span class="sync-wrap"><span id="sync-state" class="sync-dot dot-local" role="status" aria-label="Sync"></span><span id="sync-queue" class="queue"></span></span>
     </header>
     <button type="button" id="hud-pill" class="hud-pill" aria-expanded="false" aria-controls="hud-card"><b class="hud-live" aria-hidden="true">●</b><span id="hud-pill-text">Active Territory</span></button>
@@ -181,7 +184,8 @@
       <div class="pv-actions"><button type="button" class="btn" id="set-install">Install</button></div>
       <div class="preview-only" hidden>
         <h3>Preview</h3>
-        <label><span>Brand (preview)</span><select id="set-brand"></select></label>
+        <label><span>Theme (preview)</span><select id="set-brand"></select></label>
+        <label><span>Partner inside the org (hybrid)</span><select id="set-partner"></select></label>
         <div class="pv-actions"><button type="button" class="btn" id="set-stress">Add 3,000 test pins</button></div>
         <p class="muted small">Test pins are fake, stay on this phone, and vanish when you refresh.</p>
       </div>
@@ -199,7 +203,7 @@
         <div id="ac-seats" class="ac-seats" hidden><b id="ac-seat-text"></b><meter id="ac-meter" min="0" max="1" value="0"></meter><p class="muted small" id="ac-seat-note"></p></div>
         <p class="ac-msg" id="ac-msg" role="status" hidden></p>
         <p class="muted small" id="ac-note" hidden></p>
-        <form id="ac-invite" class="team-form" hidden><h3>Invite someone</h3><input id="ac-name" placeholder="Full name" maxlength="40" autocomplete="off" aria-label="Full name"><input id="ac-rep" placeholder="Rep ID (from the name)" maxlength="40" autocomplete="off" autocapitalize="none" aria-label="Rep ID"><select id="ac-role" aria-label="Role"></select><button type="submit" class="btn primary" id="ac-go">Create invite link</button></form>
+        <form id="ac-invite" class="team-form" hidden><h3>Invite someone</h3><input id="ac-name" placeholder="Full name" maxlength="40" autocomplete="off" aria-label="Full name"><input id="ac-rep" placeholder="Rep ID (from the name)" maxlength="40" autocomplete="off" autocapitalize="none" aria-label="Rep ID"><select id="ac-role" aria-label="Role"></select><fieldset id="ac-campaigns" class="ac-camps"><legend>Campaigns</legend><p class="muted small" id="ac-camps-help"></p><div id="ac-camps-list"></div></fieldset><button type="submit" class="btn primary" id="ac-go">Create invite link</button></form>
         <div id="ac-link-row" class="invite-row" hidden><input id="ac-link" readonly aria-label="Invite link"></div>
         <div class="pv-scroll" data-fit><table class="grid wrap"><thead><tr><th>Name</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody id="ac-body"></tbody></table></div>
         <div id="ac-settings" hidden><h3>Company settings</h3><p class="muted small" id="ac-limit-note"></p><div id="ac-set-form"></div><div class="pv-actions"><button type="button" class="btn primary" id="ac-save">Save settings</button><button type="button" class="btn" id="ac-reset">Standard settings</button></div></div>
@@ -340,7 +344,8 @@
   <label class="toggle-row"><input type="checkbox" id="me-lock"> <span>Lock north (no rotate / tilt)</span></label>
   <div class="pv-actions"><button type="button" class="btn" id="me-export">Export</button><button type="button" class="btn" id="me-sync">Sync now</button></div>
   <p id="me-sync-text" class="muted small"></p>
-  <label class="preview-only" hidden><span>Brand (preview)</span><select id="me-brand"></select></label>
+  <label class="preview-only" hidden><span>Theme (preview)</span><select id="me-brand"></select></label>
+  <label class="preview-only" hidden><span>Partner inside the org (hybrid)</span><select id="me-partner"></select></label>
   <div class="pv-actions"><button type="button" class="btn btn-reset" id="me-reset">Refresh app</button><button type="button" class="btn danger" id="me-signout">Sign out</button></div>
   <p class="muted small" id="me-version"></p>
 </div></div>
@@ -360,9 +365,10 @@
 
 <div id="update-banner" class="update-banner" role="button" tabindex="0" hidden><span id="update-text">Update ready — tap to refresh</span></div>
 <div id="modal-signin" class="modal" role="dialog" aria-label="Sign in"><form id="signin-form" class="sheet signin" method="post" action="#" autocomplete="on">
-  <div class="signin-brand"><img class="brand-logo big" data-full src="brand/doorway/logo.svg" alt=""><p class="brand-name" data-brand="appName">Canvassing App</p></div>
-  <div class="sheet-head"><h2 id="signin-title" data-brand="loginTitle">Who's knocking?</h2></div>
-  <p class="muted small" data-brand="loginSubtitle">Sign in to start your doors</p>
+  <div class="signin-brand"><img class="brand-logo big" data-full src="themes/turfsignal/logo-stacked.svg" alt=""><p class="brand-name" data-brand="appName"></p></div>
+  <div class="sheet-head"><h2 id="signin-title" data-brand="loginTitle">Welcome back</h2></div>
+  <p class="signin-org" data-partner="line" hidden></p>
+  <p class="muted small" data-brand="loginSubtitle">Sign in to see your turf</p>
   <p id="signin-banner" class="signin-banner" hidden>Sign in to sync your doors</p>
   <label><span>Your name</span><select id="signin-name" aria-label="Pick your name"></select></label>
   <label id="signin-id-row" hidden><span>Rep ID</span><input id="signin-id" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40"></label>
@@ -371,7 +377,7 @@
   <p class="muted small signin-foot" data-brand="loginFooter"></p></form></div>
 
 <div id="splash" class="splash" aria-hidden="true"><div class="splash-top"><p class="splash-kicker" data-brand="kicker"></p><p class="splash-tag" data-brand="tagline"></p></div>
-  <img class="brand-logo splash-logo" data-full src="brand/turfsignal/logo-stacked.svg" alt="">
+  <img class="brand-logo splash-logo" data-full src="themes/turfsignal/logo-stacked.svg" alt="">
   <div class="splash-foot"><p class="splash-msg" data-brand="connecting">Connecting…</p><div class="splash-bar"><span></span></div><p class="splash-sub" data-brand="connectingSub"></p></div></div>
 
 <div id="toast" class="toast" role="status"><span id="toast-msg"></span><button type="button" id="toast-action" hidden></button></div>

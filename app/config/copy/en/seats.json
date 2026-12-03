@@ -1,0 +1,8 @@
+{
+  "_doc": "Seat-limit and access messages. Edit this file, then keep app/config/copy.js in step. Never name a company.",
+  "askAdmin": "contact your workspace admin",
+  "setByAdmin": "is set by your workspace admin",
+  "seatsFull": "All %s seats are in use (%s active, %s pending invites). Deactivate someone, revoke an invite, or contact your workspace admin.",
+  "limitNote": "Seat limit: {n} (set by your workspace admin)",
+  "fullNote": "Full: contact your workspace admin"
+}

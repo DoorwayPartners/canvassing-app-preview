@@ -16,7 +16,7 @@
   const PIN_STOPS = [[12, 0.42], [15, 0.46], [16, 0.80], [17, 1.36], [18, 1.36], [19, 1.36]];
   const zoomScale = base => ['interpolate', ['linear'], ['zoom']].concat(PIN_STOPS.reduce((a, s) => a.concat([s[0], +(base * s[1]).toFixed(2)]), []));
   const PIN_SCALE = zoomScale(1);
-  const CLUSTER = { maxZoom: 15, radius: 40 };   // v3.3: overlapping doors merge into red count clusters at z15 and below (collision radius 40 px); individual circles from z16, when they no longer pile up
+  const CLUSTER = { maxZoom: 15, radius: 40 };   // v3.3: overlapping doors merge into count clusters at z15 and below (collision radius 40 px); individual circles from z16, when they no longer pile up
   const WHITE = '#ffffff';
   const EMPTY = { type: 'FeatureCollection', features: [] };
 
@@ -110,8 +110,11 @@
       map.addLayer({ id: 'pins', type: 'symbol', source: 'leads', filter: unclustered, layout: { 'icon-image': ['concat', 'pin-', ['get', 'status_code'], '|', ['get', 'ring']],
         'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': PIN_SCALE, 'icon-anchor': 'center' } });   // v3.1 circles, centre-anchored
       map.addSource('lasso', { type: 'geojson', data: EMPTY });
-      map.addLayer({ id: 'lasso-fill', type: 'fill', source: 'lasso', paint: { 'fill-color': '#e31b23', 'fill-opacity': 0.12 } });
-      map.addLayer({ id: 'lasso-line', type: 'line', source: 'lasso', paint: { 'line-color': '#e31b23', 'line-width': 2.5, 'line-dasharray': [2, 1] } });
+      const cssVar = n => (getComputedStyle(document.documentElement).getPropertyValue(n) || '').trim();
+      const lassoColor = () => cssVar('--map-lasso') || cssVar('--map-cluster') || cssVar('--brand');
+      map.addLayer({ id: 'lasso-fill', type: 'fill', source: 'lasso', paint: { 'fill-color': lassoColor(), 'fill-opacity': 0.12 } });
+      map.addLayer({ id: 'lasso-line', type: 'line', source: 'lasso', paint: { 'line-color': lassoColor(), 'line-width': 2.5, 'line-dasharray': [2, 1] } });
+      DF.bus.on('brand:change', () => { if (!map.getLayer('lasso-fill')) return; const c = lassoColor(); map.setPaintProperty('lasso-fill', 'fill-color', c); map.setPaintProperty('lasso-line', 'line-color', c); });
       map.addSource('route', { type: 'geojson', data: EMPTY });
       map.addLayer({ id: 'route-line', type: 'line', source: 'route', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#1d1d1f', 'line-width': 3, 'line-opacity': 0.7 } });
       map.addLayer({ id: 'route-stops', type: 'symbol', source: 'route', filter: ['==', ['geometry-type'], 'Point'], layout: { 'icon-image': ['concat', 'stop-', ['to-string', ['get', 'n']]], 'icon-allow-overlap': true, 'icon-offset': [0, -16] } });

@@ -1,0 +1,8 @@
+{
+  "_doc": "Settings > Access invite form. Never name a company.",
+  "campaignsLabel": "Campaigns",
+  "campaignsAll": "All campaigns",
+  "campaignsHelp": "They will only see the campaigns you pick.",
+  "campaignsStarHelp": "You can grant every campaign, or pick a list.",
+  "campaignsNeedOne": "Pick at least one campaign."
+}

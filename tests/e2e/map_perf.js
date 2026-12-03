@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // e2e · map speed on a phone (iPhone 13, DPR 3): (1) fast zoom-out tile load: imagery requests per zoom-out with 256 px tiles vs the old 128 px retina trick,
-// tile cache size, neutral background under the imagery (no raster cross-fade), and the previous zoom's tiles still drawn while the new ones load; (2) clustering: red count badges
+// tile cache size, neutral background under the imagery (no raster cross-fade), and the previous zoom's tiles still drawn while the new ones load; (2) clustering: count badges (theme colour)
 // from national to neighbourhood zoom; (3) ?stress=3000: 3,000 fake pins, frame times (FPS / jank) during a national ↔ neighbourhood flight vs the 60-door map.
 const H = require('./harness.js');
 const IMG = /World_Imagery\/MapServer\/tile\//;
@@ -12,7 +12,7 @@ const IMG = /World_Imagery\/MapServer\/tile\//;
     fade: m.getPaintProperty('imagery', 'raster-fade-duration'), dpr: devicePixelRatio, bgCss: getComputedStyle(DF.$('#map')).backgroundColor }; });
   ok(st.ts === 256 && st.dpr >= 2, 'retina phone (DPR ' + st.dpr + ') fetches 256 px imagery tiles (the 128 px retina trick is gone)', st);
   ok(st.cache >= 300, 'tile cache holds ' + st.cache + ' tiles (zoom-out redraws from tiles already seen)', st);
-  ok(st.bg && st.bgIdx < st.imIdx && (st.fade === 0 || st.fade == null) && /217, 221, 214/.test(st.bgCss), 'neutral background under the imagery (map layer + #map) and no raster cross-fade (0 ms, saves GPU): no black / white void', st);
+  ok(st.bg && st.bgIdx < st.imIdx && (st.fade === 0 || st.fade == null) && /6, 9, 17/.test(st.bgCss), 'neutral background under the imagery (Turf Signal map void navy) (map layer + #map) and no raster cross-fade (0 ms, saves GPU): no black / white void', st);
   // ---- fast zoom-out: 18 → 10 in 8 quick steps (finger-flick speed), counting imagery tile requests; then the same path elsewhere with 128 px tiles ----
   const zoomOut = c => p.evaluate(c => new Promise(res => { const m = DF.map.instance; DF.map.moved = true; m.jumpTo({ center: c, zoom: 18 });
     m.once('idle', () => { let z = 18, holes = 0, steps = 0; const step = () => { z -= 1; m.jumpTo({ zoom: z }); m.once('render', () => {

@@ -1,6 +1,6 @@
 /* Canvassing App 3.0 — layout for the 3.0 screens (loaded after styles.css + styles-v2.css; colors + fonts come from brand/<id>/theme.css).
-   Zero inline styles. --brand is the tenant's primary color (falls back to --red). */
-:root { --brand: var(--red); --brand-ink: #fff; }
+   Zero inline styles. --brand is the tenant's primary color . */
+:root { }
 .tab.active { color: var(--brand); }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
 
@@ -9,8 +9,8 @@
 .brand-logo { width: 22px; height: 22px; border-radius: 6px; }
 .brand-logo.big { width: 56px; height: 56px; border-radius: 14px; }
 .sync-wrap { display: inline-flex; align-items: center; gap: 4px; background: var(--surface); border-radius: 999px; padding: 8px 10px; box-shadow: var(--shadow); }
-.sync-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: #aeaeb2; }
-.sync-dot.dot-ok { background: #1e8e3e; } .sync-dot.dot-busy { background: #2f80ed; } .sync-dot.dot-wait { background: #f2994a; } .sync-dot.dot-local { background: #aeaeb2; }
+.sync-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: var(--idle); }
+.sync-dot.dot-ok { background: var(--ok); } .sync-dot.dot-busy { background: var(--info2); } .sync-dot.dot-wait { background: var(--warn); } .sync-dot.dot-local { background: var(--idle); }
 .sync-wrap .queue { font-size: 12px; font-weight: 700; color: var(--muted); }
 .topbar .me { margin-left: auto; background: var(--surface); border: 0; border-radius: 999px; padding: 8px 12px; font-weight: 700; box-shadow: var(--shadow); }
 
@@ -20,7 +20,7 @@
 .dispo.big i { font-style: normal; font-size: 20px; line-height: 1; }
 .dispo.big span { font-size: 13px; line-height: 1.1; text-align: center; }
 .dispo.big.on { background: var(--c); color: #fff; }
-.dispo.more-btn { --c: #6e6e73; grid-column: span 3; min-height: 38px; flex-direction: row; gap: 6px; }
+.dispo.more-btn { --c: var(--muted); grid-column: span 3; min-height: 38px; flex-direction: row; gap: 6px; }
 .more-row { grid-column: span 3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .dispo.small { min-height: 44px; }
 .card-today { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
@@ -69,9 +69,9 @@
 /* Connect */
 .cx-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .cx-row input { flex: 1 1 160px; }
-.cx-once { background: var(--tint-warn); border: 1px solid #f2c94c; border-radius: 12px; padding: 10px; margin: 8px 0; }
+.cx-once { background: var(--tint-warn); border: 1px solid var(--amber); border-radius: 12px; padding: 10px; margin: 8px 0; }
 .cx-once input { width: 100%; padding: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; margin-bottom: 6px; }
-.cx-sample { background: var(--soft); border-radius: 10px; padding: 10px; font-size: 11px; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; }
+.cx-sample { background: var(--soft); border-radius: 10px; padding: 10px; font-size: 11px; white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere; max-width: 100%; max-height: 260px; overflow: auto; }
 
 /* Me sheet + Export sheet */
 .me-list { display: grid; gap: 10px; }
@@ -130,13 +130,13 @@ body:has(#modal-signin.open) .topbar, body:has(#modal-signin.open) .tabs, body:h
 .ac-seats meter::-webkit-meter-bar { background: var(--soft, var(--fill)); border: 0; border-radius: 8px; height: 16px; }
 .ac-seats meter::-webkit-meter-optimum-value,
 .ac-seats meter::-webkit-meter-suboptimum-value,
-.ac-seats meter::-webkit-meter-even-less-good-value { background: var(--brand, #00a3a3); border-radius: 8px; }
+.ac-seats meter::-webkit-meter-even-less-good-value { background: var(--brand); border-radius: 8px; }
 .ac-seats meter.full::-webkit-meter-optimum-value,
 .ac-seats meter.full::-webkit-meter-suboptimum-value,
-.ac-seats meter.full::-webkit-meter-even-less-good-value { background: var(--danger, #e31b23); }
-.ac-seats meter::-moz-meter-bar { background: var(--brand, #00a3a3); border-radius: 8px; }
-.ac-seats meter.full::-moz-meter-bar { background: var(--danger, #e31b23); }
-.ac-seats meter.full { accent-color: var(--danger, #e31b23); }
+.ac-seats meter.full::-webkit-meter-even-less-good-value { background: var(--danger); }
+.ac-seats meter::-moz-meter-bar { background: var(--brand); border-radius: 8px; }
+.ac-seats meter.full::-moz-meter-bar { background: var(--danger); }
+.ac-seats meter.full { accent-color: var(--danger); }
 .ac-msg { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--tint-ok); color: var(--on-ok); font-size: 14px; } .ac-msg.bad { background: var(--tint-red); color: var(--on-bad); } .ac-msg[hidden] { display: none; }
 .ac-num { display: flex; flex-direction: column; gap: 4px; padding: 10px 0 0; font-weight: 600; font-size: 14px; } .ac-num input { padding: 10px; border: 1px solid var(--line); border-radius: 10px; max-width: 160px; }
 .ac-roles { flex-wrap: wrap; } .ac-roles label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
@@ -152,7 +152,7 @@ body.has-hud .topbar .brand-name { font-family: var(--ts-font-display, inherit);
 /* splash (shown by core/Brand.js while the app loads; only brands with a tagline get one). Topographic backdrop = spec .ts-topo-bg, through the theme tokens. */
 .ts-topo-bg, .splash { background-color: var(--ts-bg-navy, var(--bg));
   background-image: radial-gradient(circle at 50% 25%, var(--ts-blue-glow, transparent) 0%, transparent 55%), radial-gradient(circle at 50% 65%, var(--ts-orange-glow, transparent) 0%, transparent 50%),
-    repeating-radial-gradient(circle at 50% 45%, transparent 0, transparent 28px, rgba(148, 163, 184, .035) 29px, transparent 30px); }
+    repeating-radial-gradient(circle at 50% 45%, transparent 0, transparent 28px, var(--topo) 29px, transparent 30px); }
 .splash { position: fixed; inset: 0; z-index: 90; display: none; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(56px + var(--safe-t)) 24px calc(56px + var(--safe-b));
   color: var(--muted); pointer-events: none; transition: opacity .45s ease; }
 .splash.on { display: flex; } .splash.out { opacity: 0; }
@@ -172,7 +172,7 @@ body.has-hud .topbar .brand-name { font-family: var(--ts-font-display, inherit);
 .hud-pill, .hud-card { display: none; }
 body.has-hud .hud-pill { display: inline-flex; align-items: center; gap: 8px; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 5; max-width: calc(100% - 100px); white-space: nowrap;
   background: var(--glass); color: var(--ink); border: 1px solid var(--line); border-radius: var(--ts-radius-pill, 999px); padding: 8px 14px; font-size: 12px; font-weight: 600; box-shadow: var(--shadow); }
-.hud-live { color: var(--ts-status-active, #10b981); font-size: 9px; }
+.hud-live { color: var(--ok); font-size: 9px; }
 body.has-hud .hud-card:not([hidden]) { display: block; position: absolute; left: 0; right: 0; bottom: 0; z-index: 12; background: var(--bg); border-top: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; padding: 12px 14px calc(14px + var(--safe-b)); box-shadow: 0 -6px 30px rgba(0, 0, 0, .45); }
 .hud-head { display: flex; align-items: center; justify-content: space-between; } .hud-head h3 { margin: 0; font-size: 16px; }
 .hud-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
@@ -183,8 +183,22 @@ body.has-hud .hud-card:not([hidden]) { display: block; position: absolute; left:
 .hud-bar { width: 100%; height: 6px; margin-top: 8px; border: 0; border-radius: 999px; background: var(--fill); appearance: none; overflow: hidden; }
 .hud-bar::-webkit-progress-bar { background: var(--fill); } .hud-bar::-webkit-progress-value { background: linear-gradient(90deg, var(--brand), var(--accent2)); border-radius: 999px; } .hud-bar::-moz-progress-bar { background: var(--brand); }
 /* header: LIVE SYNC label next to the sync dot (spec 4) — brands with a HUD only; the dot's own states are unchanged */
-body.has-hud .sync-wrap:has(.dot-ok)::after { content: 'LIVE SYNC'; font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--ts-status-active, #10b981); }
+body.has-hud .sync-wrap:has(.dot-ok)::after { content: 'LIVE SYNC'; font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--ok); }
 
 /* form fields follow the theme tokens (light tenants keep white fields: --field defaults to #fff) */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { background-color: var(--field); color: var(--ink); }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
+
+/* theme packs: hybrid mode (a partner's name + logo inside the Turf Signal shell) */
+.org-badge { display: inline-flex; align-items: center; gap: 6px; max-width: 46%; background: var(--glass); color: var(--ink); padding: 5px 11px 5px 7px; border-radius: 999px; box-shadow: var(--shadow); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.org-badge[hidden] { display: none; }
+.org-logo { width: 18px; height: 18px; flex: 0 0 auto; object-fit: contain; }
+.org-name { overflow: hidden; text-overflow: ellipsis; }
+.signin-org { margin: 2px 0 8px; font-size: 13px; font-weight: 600; color: var(--brand); text-align: center; }
+.signin-org[hidden] { display: none; }
+
+/* Settings > Access: campaign picker on the invite form */
+.ac-camps { border: 0; margin: 8px 0 12px; padding: 0; min-width: 0; }
+.ac-camps legend { font-weight: 600; font-size: 13px; padding: 0; }
+.ac-camps .ac-camp { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; color: var(--ink); }
+.ac-camps input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); flex: 0 0 auto; }

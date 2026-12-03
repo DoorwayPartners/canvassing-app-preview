@@ -38,7 +38,7 @@ function checkDoors(f, s) {
 files.forEach(f => {
   const ext = path.extname(f), size = fs.statSync(f).size;
   if (/\.(csv|jsonl|tsv|xlsx?|sqlite|db|pem|key|p12|env)$/i.test(f) || path.basename(f).startsWith('.env')) return flag(f, 'data / secret file type');
-  if (ext === '.json' && !/(manifest|version|package(-lock)?|appsscript)\.json$/.test(f)) flag(f, 'unexpected .json data file');
+  if (ext === '.json' && !/(manifest|version|package(-lock)?|appsscript)\.json$/.test(f) && !/(^|\/)(themes\/index|themes\/[^/]+\/theme|config\/copy\/[^/]+\/[A-Za-z0-9_-]+)\.json$/.test(rel(f).split(path.sep).join('/'))) flag(f, 'unexpected .json data file');
   if (size > 700000 && !/package-lock/.test(f)) flag(f, 'unexpectedly large file (' + size + ' bytes)');
   if (!/\.(js|gs|html|css|svg|webmanifest|json|sh|md|yml|txt|png|woff2)$|^\.(gitignore|nojekyll)$/.test(path.basename(f))) return flag(f, 'unknown file type');
   if (ext === '.png' || ext === '.woff2') return;   // binary brand assets (icons, self-hosted font): no text to scan

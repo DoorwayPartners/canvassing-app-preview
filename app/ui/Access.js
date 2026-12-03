@@ -5,6 +5,24 @@
   const DF = window.DF, $ = s => DF.$(s);
   let st = null, platform = null, nameEdited = false;
   const live = () => !!(DF.dataStore && DF.dataStore.FLAG);
+  const seatsCopy = () => (window.CA_COPY && CA_COPY.seats) || {};
+  const accCopy = () => (window.CA_COPY && CA_COPY.access) || {};
+  const C = () => DF.accessCampaigns;
+  const roleOf = () => (st && st.role) || (DF.auth && String(DF.auth.role || '').toLowerCase()) || '';
+  const mine = () => C().mineOf(DF.auth, DF.roster);
+  function pickedCamps() {
+    const all = $('#ac-camp-all'); if (C().canStar(roleOf(), mine()) && all && all.checked) return ['*'];
+    return C().payload(roleOf(), mine(), Array.from(document.querySelectorAll('#ac-camps-list input[type=checkbox][data-camp]:checked')).map(i => i.dataset.camp), !!(all && all.checked));
+  }
+  function paintCamps() {
+    const box = $('#ac-campaigns'), listEl = $('#ac-camps-list'), help = $('#ac-camps-help'); if (!box || !listEl) return;
+    const copy = accCopy(), star = C().canStar(roleOf(), mine()), opts = C().options(roleOf(), mine(), DF.campaigns && DF.campaigns());
+    box.hidden = false; const leg = box.querySelector('legend'); if (leg) leg.textContent = copy.campaignsLabel || 'Campaigns';
+    if (help) help.textContent = star ? (copy.campaignsStarHelp || '') : (copy.campaignsHelp || '');
+    const items = (star ? '<label class="ac-camp"><input type="checkbox" id="ac-camp-all" checked> ' + DF.esc(copy.campaignsAll || 'All campaigns') + '</label>' : '') +
+      opts.map(c => '<label class="ac-camp"><input type="checkbox" data-camp="' + DF.esc(c) + '"' + (star ? '' : ' checked') + '> ' + DF.esc(c) + '</label>').join('');
+    listEl.innerHTML = items || '';
+  }
   const rpc = (fn, a) => DF.dataStore.rpc(fn, a);
   const fmt = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 
@@ -15,7 +33,7 @@
     $('#ac-seats').hidden = !s; if (!s) return;
     $('#ac-seat-text').textContent = 'Seats ' + s.used + ' / ' + s.limit;
     const m = $('#ac-meter'); m.max = Math.max(s.limit, 1); m.value = Math.min(s.used, Math.max(s.limit, 1)); m.classList.toggle('full', s.used >= s.limit);
-    $('#ac-seat-note').textContent = s.active + ' active · ' + s.pending + ' pending invite' + (s.pending === 1 ? '' : 's') + (s.used >= s.limit ? ' · Full: more seats must be added by the platform admin' : ' · ' + s.free + ' free');
+    $('#ac-seat-note').textContent = s.active + ' active · ' + s.pending + ' pending invite' + (s.pending === 1 ? '' : 's') + (s.used >= s.limit ? ' · ' + (seatsCopy().fullNote || 'Full: contact your workspace admin') : ' · ' + s.free + ' free');
   }
   function paintRoster() {
     const rows = [];
@@ -32,11 +50,12 @@
     f.hidden = !(st.can_invite && roles.length);
     $('#ac-role').innerHTML = [['rep', 'Rep'], ['manager', 'Manager']].filter(r => roles.includes(r[0])).map(r => '<option value="' + r[0] + '">' + r[1] + '</option>').join('');
     $('#ac-note').hidden = st.can_invite && roles.length; $('#ac-note').textContent = st.can_invite ? '' : 'Your owner has not turned on inviting for managers.';
+    if (st.can_invite && roles.length) paintCamps();
   }
   function paintSettings() {
     const box = $('#ac-settings'); box.hidden = st.role !== 'owner' || !st.defs; if (box.hidden) return;
     DF.accessForm.build($('#ac-set-form'), st.defs, st.settings);
-    const lim = st.defs.find(d => d.key === 'seat_limit'); $('#ac-limit-note').textContent = lim ? 'Seat limit: ' + st.settings.seat_limit + ' (set by the platform admin)' : '';
+    const lim = st.defs.find(d => d.key === 'seat_limit'); $('#ac-limit-note').textContent = lim ? (seatsCopy().limitNote || 'Seat limit: {n} (set by your workspace admin)').replace('{n}', st.settings.seat_limit) : '';
   }
   async function refresh() {
     if (!live()) return null;
@@ -54,7 +73,9 @@
     const name = $('#ac-name').value.trim().slice(0, 40), rep = ($('#ac-rep').value.trim() || DF.admin.slug(name)).slice(0, 40), role = $('#ac-role').value;
     if (!name) { msg('Enter a name.', true); return null; }
     const tok = DF.newToken(), h = await DF.sha256(tok);
-    const r = await rpc('create_invite', { p_rep: rep, p_name: name, p_role: role, p_team: '', p_campaigns: ['*'], p_color: '', p_token_hash: h });
+    const camps = pickedCamps();
+    if (!camps.length) { msg(accCopy().campaignsNeedOne || 'Pick at least one campaign.', true); return null; }
+    const r = await rpc('create_invite', { p_rep: rep, p_name: name, p_role: role, p_team: '', p_campaigns: camps, p_color: '', p_token_hash: h });
     if (!answer(r, 'Invite created for ' + name + '.')) return null;
     $('#ac-invite').reset(); nameEdited = false; await show(tok); await refresh(); return r;
   }

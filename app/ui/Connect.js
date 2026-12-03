@@ -8,7 +8,7 @@
   const $ = s => DF.$(s);
   let lastKey = '';
   const keys = () => DF.sync.meta('api_keys') || [];
-  const base = () => { const u = DF.sync.syncUrl(); return !u || u === 'demo' ? (location.origin + location.pathname.replace(/[^/]*$/, '') + 'api') : u; };
+  const base = () => { if (DF.cfg.API_BASE) return String(DF.cfg.API_BASE).replace(/\/+$/, ''); const u = DF.sync.syncUrl(); return !u || u === 'demo' ? (location.origin + location.pathname.replace(/[^/]*$/, '') + 'api') : u; };
   function sample() {
     const k = lastKey || '<your key>';
     return ['GET ' + base() + '?r=health', 'GET ' + base() + '?r=doors&since=2026-12-01T00:00:00Z&limit=500&key=' + k, 'GET ' + base() + '?r=events&cursor=0&key=' + k,

@@ -5,11 +5,11 @@
 #   bash tools/ship.sh smoke     build + scan + 2 quick browser specs (door_flow, map_ui) in parallel: the ~30 s publish gate (fast-deploy runs exactly this)
 #   bash tools/ship.sh preview   = bash tools/deploy.sh "msg": scan (fail closed) + test + publish to the preview repo; every deploy is a git tag
 #   bash tools/ship.sh prod      NOT wired: needs the owner's yes (own Apps Script deploy + host). Prints the checklist.
-# Brand: edit app/brand/brands.js (or `--brand summit`), then run any of the above.
+# Brand: edit app/themes/<id>/theme.json (or `--theme summit`), then run any of the above.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 CMD="${1:-build}"; shift || true
-BRAND_ARGS=(); [[ "${1:-}" == "--brand" ]] && BRAND_ARGS=(--brand "$2")
+BRAND_ARGS=(); [[ "${1:-}" == "--brand" || "${1:-}" == "--theme" ]] && BRAND_ARGS=(--theme "$2")
 SITE=preview-site
 PREVIEW_REPO="${PREVIEW_REPO:-DoorwayPartners/canvassing-app-preview}"
 VER=$(sed -n "s/.*VERSION: '\([^']*\)'.*/\1/p" app/config.public.js | head -1)
@@ -32,14 +32,19 @@ tests() {
   # at most CA_JOBS specs at a time (default: half the cores, min 2): a 4-core CI runner starved by 20 parallel browsers timed out; frame-time specs run alone
   local JOBS=${CA_JOBS:-$(( $(nproc) / 2 < 2 ? 2 : $(nproc) / 2 ))}
   run() { local n="$1"; shift; while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.4; done; ( local s=$(date +%s); "$@" > "test-logs/$n.log" 2>&1; local r=$?; printf '%s\t%s\t%s\n' "$n" "$(( $(date +%s) - s ))" "$r" >> test-logs/timing.tsv; exit $r ) & pids+=($!); names+=("$n"); }
-  run api        node tests/test_canvass_api.js
-  run api_core   node tests/test_field_api.js
-  run api_v122   node tests/test_field_api_v122.js
-  run pull_cursor node tests/test_pull_cursor.js
-  run srv_ident  node tests/test_server_identity.js
-  run srv_store  node tests/test_store_scale.js
+  if compgen -G "server/*.gs" > /dev/null; then
+    run api        node tests/test_canvass_api.js
+    run api_core   node tests/test_field_api.js
+    run api_v122   node tests/test_field_api_v122.js
+    run pull_cursor node tests/test_pull_cursor.js
+    run srv_ident  node tests/test_server_identity.js
+    run srv_store  node tests/test_store_scale.js
+  else
+    echo "  skip server/*.gs suites (Apps Script sources live in the Field repo)"
+  fi
   run imp_gates  node tests/test_import_gates.js
   run demo_doors node tests/test_demo_doors.js
+  run acc_camps  node tests/test_access_campaigns.js
   run geo_import node tests/test_geo_import.js
   run e2e_door   node tests/e2e/door_flow.js
   run e2e_csv    node tests/e2e/csv_export.js

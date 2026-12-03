@@ -51,7 +51,7 @@
     const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a');
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
-  const fileName = label => String((DF.brand && DF.brand.shortName) || 'Canvassing').replace(/[^A-Za-z0-9]+/g, '-') + '_' + label + '_' + new Date().toISOString().slice(0, 10) + '.csv';
+  const fileName = label => String((DF.brand && DF.brand.shortName) || 'TurfSignal').replace(/[^A-Za-z0-9]+/g, '-') + '_' + label + '_' + new Date().toISOString().slice(0, 10) + '.csv';
   async function build(k) {
     const f = filt();
     if ((k || kind) === 'doors') { const rows = doors(f).map(doorRow); return { kind: 'doors', head: DOOR_HEAD, rows, src: 'phone', csv: csv(DOOR_HEAD, rows) }; }

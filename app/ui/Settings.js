@@ -16,6 +16,7 @@
     pv.forEach(el => { el.hidden = DF.cfg.DEMO !== 'on'; });
     const brand = $('#set-brand');
     if (brand && DF.brandKit) brand.innerHTML = DF.brandKit.list().map(b => '<option value="' + DF.esc(b.id) + '"' + (DF.brand && b.id === DF.brand.id ? ' selected' : '') + '>' + DF.esc(b.name) + '</option>').join('');
+    const pr = $('#set-partner'); if (pr && DF.brandKit) pr.innerHTML = '<option value="">None (just the shell theme)</option>' + DF.brandKit.partnerList().map(b => '<option value="' + DF.esc(b.id) + '"' + (DF.brand && DF.brand.partner && b.id === DF.brand.partner.id ? ' selected' : '') + '>' + DF.esc(b.name) + '</option>').join('');
     if (DF.quickFilters && DF.quickFilters.legend) DF.quickFilters.legend();
   }
 
@@ -30,6 +31,8 @@
     if (go) go.addEventListener('click', () => { if (DF.pwa && DF.pwa.install) DF.pwa.install(); else if (DF.pwa && DF.pwa.check) DF.pwa.check(); });
     const brand = $('#set-brand');
     if (brand) brand.addEventListener('change', e => { DF.brandKit.set(e.target.value); DF.card.buildMenu(); DF.toast('Brand: ' + DF.brand.name); paint(); });
+    const partner = $('#set-partner');
+    if (partner) partner.addEventListener('change', e => { DF.brandKit.setPartner(e.target.value); DF.toast(DF.brand.partner ? 'Partner: ' + DF.brand.partner.name : 'Partner removed'); paint(); });
     const stress = $('#set-stress');
     if (stress) stress.addEventListener('click', () => {
       if (!DF.clusters || !DF.clusters.stress) return;

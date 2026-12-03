@@ -1,0 +1,4 @@
+{
+  "default": "turfsignal",
+  "_doc": "default = the pack every phone gets. A pack is any sub-folder of app/themes whose name does not start with _ and holds a theme.json. Edit a pack, then run: bash tools/ship.sh build"
+}

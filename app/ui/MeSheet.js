@@ -11,9 +11,10 @@
     $('#me-auto').checked = DF.store.get('auto_next', DF.cfg.FEATURES.autoNext) !== false;
     $('#me-lock').checked = DF.tools.lockNorth();
     $('#me-sync-text').textContent = syncText();
-    $('#me-version').textContent = (DF.brand ? DF.brand.name + ' · ' : '') + 'v' + DF.cfg.VERSION + (DF.cfg.DEMO === 'on' ? ' · preview (fake data)' : '');
+    $('#me-version').textContent = (DF.brand ? DF.brand.name + (DF.brand.partner ? ' for ' + DF.brand.partner.name : '') + ' · ' : '') + 'v' + DF.cfg.VERSION + (DF.cfg.DEMO === 'on' ? ' · preview (fake data)' : '');
     DF.$$('.preview-only').forEach(el => { el.hidden = DF.cfg.DEMO !== 'on'; });
     $('#me-brand').innerHTML = DF.brandKit.list().map(b => '<option value="' + DF.esc(b.id) + '"' + (DF.brand && b.id === DF.brand.id ? ' selected' : '') + '>' + DF.esc(b.name) + '</option>').join('');
+    const pr = $('#me-partner'); if (pr) pr.innerHTML = '<option value="">None (just the shell theme)</option>' + DF.brandKit.partnerList().map(b => '<option value="' + DF.esc(b.id) + '"' + (DF.brand && DF.brand.partner && b.id === DF.brand.partner.id ? ' selected' : '') + '>' + DF.esc(b.name) + '</option>').join('');
     DF.openModal('modal-me');
   }
   function init() {
@@ -22,6 +23,7 @@
     $('#me-export').addEventListener('click', () => { DF.closeModal('modal-me'); DF.exporter.open(); });
     $('#me-sync').addEventListener('click', () => { $('#me-sync-text').textContent = 'Syncing…'; DF.sync.flush().then(() => { $('#me-sync-text').textContent = syncText(); }); });
     $('#me-brand').addEventListener('change', e => { DF.brandKit.set(e.target.value); DF.card.buildMenu(); DF.toast('Brand: ' + DF.brand.name); open(); });
+    $('#me-partner').addEventListener('change', e => { DF.brandKit.setPartner(e.target.value); DF.toast(DF.brand.partner ? 'Partner: ' + DF.brand.partner.name : 'Partner removed'); open(); });
     $('#me-signout').addEventListener('click', () => { DF.closeModal('modal-me'); DF.signOut(); });
     DF.bus.on('sync:state', () => { if ($('#modal-me').classList.contains('open')) $('#me-sync-text').textContent = syncText(); });
   }

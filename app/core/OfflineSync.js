@@ -11,14 +11,18 @@
   const DEFAULTS = DF.statusSet.ROWS.map(a => ({ code: a[0], label: a[1], short: a[2], color: a[3], icon: a[4], menu: a[5], knock: a[6], contact: a[7], lock: 0, ring: a[0] === 'CST' ? 1 : 0 }));
   const STATUS = DEFAULTS.map(s => Object.assign({}, s)), BY_CODE = {};
   const ALIAS = DF.statusSet.ALIAS;   // v3.2: SalesRabbit names + short names → code (core/StatusSet.js)
+  let lastOver = {};
   function applyStatuses(over) {
-    over = over || {}; STATUS.length = 0; Object.keys(BY_CODE).forEach(k => delete BY_CODE[k]);
+    over = over || lastOver; lastOver = over; STATUS.length = 0; Object.keys(BY_CODE).forEach(k => delete BY_CODE[k]);
     DEFAULTS.forEach(d => STATUS.push(Object.assign({}, d, over[d.code] || {}, { code: d.code })));
     // v2.2: dispositions are locked to the official set. Custom codes saved by v2.1 are ignored so exports + reporting stay uniform.
     STATUS.forEach(s => { BY_CODE[s.code] = s; });
     DF.bus.emit('statuses:changed');
   }
   applyStatuses();
+  // theme packs: map.pin.<CODE> replaces the built-in pin colour (the org's own Pin Studio choices still win over both)
+  const BASE = {}; DEFAULTS.forEach(d => { BASE[d.code] = d.color; });
+  function themeColors(m) { m = m || {}; DEFAULTS.forEach(d => { d.color = /^#[0-9a-f]{6}$/i.test(m[d.code] || '') ? m[d.code] : BASE[d.code]; }); applyStatuses(); }
 
   const leads = new Map(), queue = new Map();
   let events = [], meta = {}, db = null, flushTimer = null, flushing = false, autoId = 0, lastOk = 0, lastTry = 0, quiet = 0, slow = 1, rerun = false;   // 2.1 scheduler state: last good sync, quiet pulls in a row, server-slowness factor
@@ -224,6 +228,7 @@
   }
 
   DF.sync = {
+    themeColors,
     FIELDS, STATUS, BY_CODE, DEFAULTS, open, importRows, leadPatch, restore, weekStart, mutate, append, undo, removeMany, merge, drop, flush, startAuto, normalize, validate, leadId, statusCode, setMeta, syncUrl,
     get: id => leads.get(id),
     all: () => Array.from(leads.values()).filter(r => !r._deleted),

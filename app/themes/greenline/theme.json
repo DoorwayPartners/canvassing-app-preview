@@ -1,0 +1,30 @@
+{
+  "appName": "Greenline Field",
+  "shortName": "Greenline",
+  "productName": "",
+  "company": "Greenline Pest Pros",
+  "initials": "GL",
+  "logoMark": "pin",
+  "login": {
+    "title": "Ready to knock?",
+    "subtitle": "Sign in with your 6-digit PIN",
+    "footer": "Greenline Field"
+  },
+  "colors": {
+    "primary": "#0f8a5f",
+    "primaryInk": "#ffffff",
+    "ink": "#10231b",
+    "muted": "#5f7168",
+    "line": "#dbe7e1",
+    "bg": "#ffffff",
+    "soft": "#f0f6f3",
+    "theme": "#0f8a5f"
+  },
+  "font": {
+    "family": "ui-rounded, \"SF Pro Rounded\", \"Nunito\", \"Segoe UI\", Roboto, Arial, sans-serif",
+    "heading": "inherit"
+  },
+  "map": {
+    "lasso": "@primary"
+  }
+}

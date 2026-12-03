@@ -20,9 +20,11 @@
 #view-admin .map-legend, #view-admin .ring-legend { position: static; width: auto; max-width: 100%; bottom: auto; right: auto; left: auto; box-shadow: none; pointer-events: auto; margin: 0 0 12px; }
 #view-admin .map-legend { background: var(--soft, #f5f5f7); }
 #view-admin .ring-legend { display: flex; }
-#settings-layers { border: 0; padding: 0; display: flex; flex-direction: column; }
-#settings-layers .ls-t { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 15px; }
-#settings-layers .ls-t input { width: 18px; height: 18px; margin: 0; accent-color: var(--red, #e31b23); }
+#settings-layers, #settings-areas { border: 0; padding: 0; display: flex; flex-direction: column; }
+#settings-layers .ls-t, #settings-areas .ls-t { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 15px; }
+#settings-layers .ls-t input, #settings-areas .ls-t input { width: 18px; height: 18px; margin: 0; accent-color: var(--red, #e31b23); }
+
+#settings-areas .ls-demo { font-style: normal; font-weight: 500; color: var(--muted, #6b7280); }
 
 /* door card: compact peek (~ a third of the phone) vs expanded */
 #card { max-height: 62dvh; }

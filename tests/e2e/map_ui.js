@@ -62,7 +62,7 @@ const scr = (p, d) => p.evaluate(d => { const m = DF.map.instance, q = m.project
     history: !!DF.$('.team-seg [data-team="history"]'),
     connect: !!DF.$('.team-seg [data-team="connect"]'),
     key: !!DF.$('#view-admin #map-legend') && !DF.$('#map-legend').hidden,
-    overlays: DF.$$('#settings-layers [data-layer]').map(c => c.dataset.layer),
+    overlays: DF.$$('#settings-layers [data-layer], #settings-areas [data-layer]').map(c => c.dataset.layer),
     lock: !!DF.$('#set-lock') && !DF.$('#set-lock').checked,
     brand: !!DF.$('#set-brand') && DF.$('#set-brand').closest('.preview-only')
   }));

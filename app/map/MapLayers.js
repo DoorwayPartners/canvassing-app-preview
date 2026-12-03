@@ -1,4 +1,5 @@
-// Canvassing App 3.2 — MapLayers: the Layers sheet (#basemap-menu): Hybrid / Satellite / Street (+ Google Hybrid opt-in) and 5 overlay toggles saved per phone:
+// Canvassing App 3.2 — MapLayers: the Layers sheet (#basemap-menu): Hybrid / Satellite / Street (+ Google Hybrid opt-in) and 5 overlay toggles (in Settings) saved per phone;
+// v3.4: Pack outlines and Competitor fiber are 'Area overlays (optional)': OFF by default, own Settings section:
 // House numbers, Building outlines, State & county lines (OpenFreeMap vector boundaries), Pack outlines (teal hull + buffer + P-labels, like the old pack maps)
 // and Competitor fiber (canvas-hatched area; the preview draws a DEMO area). Also the fast zoom-out fix: neutral background under the imagery (never a
 // black / white void). Raster fade is 0 ms so tile loads do not keep the GPU compositing. Overlays sit under the pins and are re-added after every basemap swap ('map:layers').
@@ -6,8 +7,9 @@
   'use strict';
   const DF = window.DF, G = window.CA_MAPGEO;
   if (!DF || !DF.map || !G) return;
-  const DEF = { hn: true, bld: true, adm: true, pack: true, comp: true };
+  const DEF = { hn: true, bld: true, adm: true, pack: false, comp: false };   // area overlays (packs, competitor fiber) are opt-in: off until switched on in Settings
   const L = Object.assign({}, DEF, DF.store.get('layers', {}));
+  if (DF.store.get('layers_v', 0) < 2) { L.pack = false; L.comp = false; DF.store.set('layers', L); DF.store.set('layers_v', 2); }   // one-time: phones that saved the old all-on default also start with the two area overlays off (hn / bld / adm untouched)
   const TEAL = '#0f9d9a', COMP = '#f97316', BG = '#d9ddd6';
   const GROUPS = { hn: ['ov-housenumbers', 'hy-housenumbers'], bld: ['ov-buildings'], adm: ['ov-adm-county', 'ov-adm-state-case', 'ov-adm-state'],
     pack: ['ov-pack-fill', 'ov-pack-line', 'ov-pack-label'], comp: ['ov-comp-fill', 'ov-comp-line'] };
@@ -109,6 +111,7 @@
   function satellite() { DF.map.base = 'esri'; DF.store.set('basemap', 'esri'); DF.map.setMode('satellite'); }
   function init() {
     DF.$$('#basemap-menu [data-base="satellite"]').forEach(b => b.addEventListener('click', () => { DF.$('#basemap-menu').classList.remove('open'); satellite(); }));
+    DF.$$('.ls-demo').forEach(el => { el.hidden = DF.cfg.DEMO !== 'on'; });          // the preview's competitor area is made up: say so next to the switch
     DF.$$('[data-layer]').forEach(c => c.addEventListener('change', () => set(c.dataset.layer, c.checked)));
     DF.$$('.ls-toggles').forEach(el => el.addEventListener('click', e => e.stopPropagation()));
     apply(); paint();

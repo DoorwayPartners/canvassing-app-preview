@@ -29,13 +29,24 @@ const fitDoors = async p => {
   await t.shot('v2-20-layers-sheet.png');
   await p.evaluate(() => DF.$('#basemap-menu').classList.remove('open'));
   await H.tab(p, 'admin'); await p.waitForSelector('#view-admin.active');
-  const sw = await p.evaluate(() => DF.$$('#settings-layers [data-layer]').map(c => c.dataset.layer + ':' + c.checked));
-  ok(sw.join() === 'hn:true,bld:true,adm:true,pack:true,comp:true', 'Settings: 5 overlay switches, all on by default', sw);
+  const sw = await p.evaluate(() => DF.$$('#settings-layers [data-layer], #settings-areas [data-layer]').map(c => c.dataset.layer + ':' + c.checked));
+  ok(sw.join() === 'hn:true,bld:true,adm:true,pack:false,comp:false', 'Settings: 5 overlay switches; house numbers, buildings and state/county lines on, the two area overlays OFF by default', sw);
+  const sec = await p.evaluate(() => { const h = [...DF.$$('#view-admin h3')].find(x => /Area overlays/.test(x.textContent)), box = DF.$('#settings-areas');
+    return { head: h && h.textContent, inBox: box.querySelectorAll('[data-layer]').length, names: [...box.querySelectorAll('span')].map(x => x.textContent.trim().replace(/\s+/g, ' ')), main: DF.$$('#settings-layers [data-layer]').map(c => c.dataset.layer).join(),
+      demo: !DF.$('#settings-areas .ls-demo').hidden, inline: DF.$$('#settings-areas [style]').filter(e => e.getAttribute('style')).length }; });
+  ok(sec.head === 'Area overlays (optional)' && sec.inBox === 2 && sec.main === 'hn,bld,adm' && sec.names.join('|') === 'Pack / area outlines|Fiber competitor overlay (demo data)' && sec.demo && sec.inline === 0,
+    'Settings: own "Area overlays (optional)" section with "Pack / area outlines" and "Fiber competitor overlay (demo data)", kept apart from the map overlays', sec);
+  const fresh = await p.evaluate(() => ['ov-pack-fill', 'ov-pack-line', 'ov-pack-label', 'ov-comp-fill', 'ov-comp-line'].map(id => DF.map.instance.getLayer(id) ? DF.map.instance.getLayoutProperty(id, 'visibility') : 'missing'));
+  ok(fresh.every(v => v === 'none'), 'fresh load: no pack outlines and no competitor fiber area are visible on the map', fresh);
   await p.click('#lt-pack'); await p.waitForTimeout(200);
-  ok((await vis(p, 'ov-pack-line')) === 'none' && (await vis(p, 'ov-pack-label')) === 'none' && await p.evaluate(() => DF.store.get('layers').pack === false), 'Pack outlines off → hidden on the map and saved on this phone');
-  await p.click('#lt-hn'); await p.waitForTimeout(150);
+  ok((await vis(p, 'ov-pack-line')) === 'visible' && (await vis(p, 'ov-pack-label')) === 'visible' && (await vis(p, 'ov-comp-fill')) === 'none' && await p.evaluate(() => DF.store.get('layers').pack === true), 'Pack / area outlines switch on → outlines + P-labels show (fiber stays off) and it is saved on this phone');
+  await p.click('#lt-comp'); await p.waitForTimeout(200);
+  ok((await vis(p, 'ov-comp-fill')) === 'visible' && (await vis(p, 'ov-comp-line')) === 'visible', 'Fiber competitor overlay switch on → the hatched area shows');
+  await p.click('#lt-pack'); await p.waitForTimeout(150);
+  ok((await vis(p, 'ov-pack-line')) === 'none' && (await vis(p, 'ov-pack-label')) === 'none', 'Pack / area outlines off again → hidden');
+  await p.click('#lt-pack'); await p.click('#lt-hn'); await p.waitForTimeout(150);
   ok((await vis(p, 'hy-housenumbers')) === 'none', 'House numbers off → the house-number labels hide');
-  await p.click('#lt-hn'); await p.click('#lt-pack'); await p.waitForTimeout(150);
+  await p.click('#lt-hn'); await p.waitForTimeout(150);
   ok((await vis(p, 'ov-pack-line')) === 'visible' && (await vis(p, 'hy-housenumbers')) === 'visible', 'switches back on → layers visible again');
   await H.tab(p, 'map'); await H.idle(p);
   // ---------- 2. overlays under the pins ----------
@@ -160,5 +171,16 @@ const fitDoors = async p => {
   ok(rep.repChip === 'none', 'Avery (rep): no Rep ▾ chip (reps only see their own doors)', rep);
   ok(rep.bld === 'none' && !rep.box, 'layer switches are remembered on the phone across sign-ins (Building outlines stays off)', rep);
   await p.evaluate(() => DF.layers.set('bld', true));
+  // ---------- 9. one-time migration: a phone that saved the old all-on default starts with the two area overlays off (hn / bld / adm kept) ----------
+  await p.evaluate(() => { localStorage.setItem('df.layers', JSON.stringify({ hn: true, bld: false, adm: true, pack: true, comp: true })); localStorage.removeItem('df.layers_v'); });
+  await p.reload(); await p.waitForFunction(() => window.DF && DF.ready && DF.map && DF.map.ready, null, { timeout: 30000 }); await p.waitForTimeout(800);
+  const mig = await p.evaluate(() => ({ st: Object.assign({}, DF.layers.state), v: DF.store.get('layers_v', 0), saved: DF.store.get('layers'), pack: DF.map.instance.getLayer('ov-pack-line') && DF.map.instance.getLayoutProperty('ov-pack-line', 'visibility'),
+    comp: DF.map.instance.getLayer('ov-comp-fill') && DF.map.instance.getLayoutProperty('ov-comp-fill', 'visibility') }));
+  ok(mig.st.pack === false && mig.st.comp === false && mig.st.hn === true && mig.st.bld === false && mig.st.adm === true && mig.v === 2 && mig.saved.pack === false && mig.pack === 'none' && mig.comp === 'none',
+    'old saved switches: pack + competitor start OFF once (migration), House numbers / Buildings / State lines keep the phone\'s choice', mig);
+  await p.evaluate(() => DF.layers.set('pack', true));
+  await p.reload(); await p.waitForFunction(() => window.DF && DF.ready && DF.map && DF.map.ready, null, { timeout: 30000 }); await p.waitForTimeout(500);
+  ok(await p.evaluate(() => DF.layers.state.pack === true), 'after the migration a switched-on area overlay stays on across reloads');
+  await p.evaluate(() => { DF.layers.set('pack', false); });
   await t.done();
 })().catch(e => { console.error(e); process.exit(1); });

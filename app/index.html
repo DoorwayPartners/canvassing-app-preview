@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' https://unpkg.com; img-src 'self' data: blob: https://mt0.google.com https://mt1.google.com https://mt2.google.com https://mt3.google.com https://server.arcgisonline.com https://basemap.nationalmap.gov https://tiles.openfreemap.org; connect-src 'self' https: wss://hbxwuohcguaymnioodvu.supabase.co; worker-src 'self' blob:; child-src 'self' blob:; font-src 'self' data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
-  <meta name="theme-color" content="#e31b23">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' https://unpkg.com; img-src 'self' data: blob: https://mt0.google.com https://mt1.google.com https://mt2.google.com https://mt3.google.com https://server.arcgisonline.com https://basemap.nationalmap.gov https://tiles.openfreemap.org; connect-src 'self' https: wss://hbxwuohcguaymnioodvu.supabase.co wss://iuuzdxbpwisnseayexlc.supabase.co; worker-src 'self' blob:; child-src 'self' blob:; font-src 'self' data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="theme-color" content="#0b0e14">
   <meta name="robots" content="noindex, nofollow">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Canvassing">
+  <meta name="apple-mobile-web-app-title" content="Turf Signal">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Canvassing App by Doorway Partners</title>
+  <title>Turf Signal</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="brand/doorway/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="brand/doorway/icon.svg">
+  <link rel="icon" href="brand/turfsignal/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="brand/turfsignal/apple-touch-icon.png">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="styles-v2.css">
@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="import/geo.css">
   <link rel="stylesheet" href="map-layers.css">
   <link rel="stylesheet" href="ui-layout.css">
-  <link rel="stylesheet" href="brand/doorway/theme.css" id="brand-css">
+  <link rel="stylesheet" href="brand/turfsignal/theme.css" id="brand-css">
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous" defer></script>
   <script src="brand/brands.js" defer></script>
   <script src="config.env.js" defer></script><!-- persistent runtime endpoints (published host only; a 404 here is normal locally) -->
@@ -352,7 +352,7 @@
 
 <div id="update-banner" class="update-banner" role="button" tabindex="0" hidden><span id="update-text">Update ready — tap to refresh</span></div>
 <div id="modal-signin" class="modal" role="dialog" aria-label="Sign in"><form id="signin-form" class="sheet signin" method="post" action="#" autocomplete="on">
-  <div class="signin-brand"><img class="brand-logo big" src="brand/doorway/logo.svg" alt=""><p class="brand-name" data-brand="appName">Canvassing App</p></div>
+  <div class="signin-brand"><img class="brand-logo big" data-full src="brand/doorway/logo.svg" alt=""><p class="brand-name" data-brand="appName">Canvassing App</p></div>
   <div class="sheet-head"><h2 id="signin-title" data-brand="loginTitle">Who's knocking?</h2></div>
   <p class="muted small" data-brand="loginSubtitle">Sign in to start your doors</p>
   <p id="signin-banner" class="signin-banner" hidden>Sign in to sync your doors</p>
@@ -361,6 +361,9 @@
   <label id="signin-pin-row" hidden><span id="signin-pin-label">PIN</span><input id="signin-pin" name="password" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password"></label>
   <p id="signin-err" class="rejects"></p><button class="btn primary wide" type="submit">Sign in</button>
   <p class="muted small signin-foot" data-brand="loginFooter"></p></form></div>
+
+<div id="splash" class="splash" aria-hidden="true"><p class="splash-tag" data-brand="tagline"></p><img class="brand-logo splash-logo" data-full src="brand/turfsignal/logo-stacked.svg" alt="">
+  <div class="splash-foot"><div class="splash-bar"><span></span></div><p class="splash-msg">Connecting…</p></div></div>
 
 <div id="toast" class="toast" role="status"><span id="toast-msg"></span><button type="button" id="toast-action" hidden></button></div>
 </body>

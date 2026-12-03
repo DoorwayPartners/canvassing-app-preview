@@ -40,8 +40,8 @@ files.forEach(f => {
   if (/\.(csv|jsonl|tsv|xlsx?|sqlite|db|pem|key|p12|env)$/i.test(f) || path.basename(f).startsWith('.env')) return flag(f, 'data / secret file type');
   if (ext === '.json' && !/(manifest|version|package(-lock)?|appsscript)\.json$/.test(f)) flag(f, 'unexpected .json data file');
   if (size > 700000 && !/package-lock/.test(f)) flag(f, 'unexpectedly large file (' + size + ' bytes)');
-  if (!/\.(js|gs|html|css|svg|webmanifest|json|sh|md|yml|txt|png)$|^\.(gitignore|nojekyll)$/.test(path.basename(f))) return flag(f, 'unknown file type');
-  if (ext === '.png') return;
+  if (!/\.(js|gs|html|css|svg|webmanifest|json|sh|md|yml|txt|png|woff2)$|^\.(gitignore|nojekyll)$/.test(path.basename(f))) return flag(f, 'unknown file type');
+  if (ext === '.png' || ext === '.woff2') return;   // binary brand assets (icons, self-hosted font): no text to scan
   const s = fs.readFileSync(f, 'utf8'), self = /(scan_real_data|scan_app)\.js$/.test(f), lock = /package-lock\.json$/.test(f);
   if (isDoors(f)) checkDoors(f, s);
   if (!self && !lock) {

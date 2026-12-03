@@ -6,7 +6,7 @@ window.DF_CONFIG = (function () {
   ENV_KEYS.forEach(k => { if (typeof src[k] === 'string') env[k] = src[k]; });   // whitelist: config.env.js can never inject a roster
   try { if (env.API_URL) localStorage.setItem('df.env_api', env.API_URL); else { const last = localStorage.getItem('df.env_api'); if (/^https:\/\//.test(last || '')) env.API_URL = last; } } catch (e) { /* private mode */ }
   return Object.assign({
-  VERSION: '3.7.0',
+  VERSION: '3.8.0',
   ORG_ID: 'default',
   DB_NAME: 'canvassing_app',     // IndexedDB name on the phone
   API_URL: '',                 // stays blank here: the Sync URL lives in config.env.js ('demo' = the in-browser preview backend with fake data)
@@ -14,6 +14,7 @@ window.DF_CONFIG = (function () {
   BRAND: '',                   // tenant id from brand/brands.js (blank = brands.js active)
   FIXTURE_URL: '',             // tests/dev only
   SUPABASE: { URL: 'https://hbxwuohcguaymnioodvu.supabase.co', KEY: 'sb_publishable_NdC_pU-kiVTbqd8bTjWYgA_hhbsvFUY' },   // Supabase DEMO project (opt-in: ?backend=supabase). PUBLIC by design: the publishable key only reaches what RLS allows. No service-role key, ever.
+  SUPABASE_LIVE: { URL: 'https://iuuzdxbpwisnseayexlc.supabase.co', KEY: 'sb_publishable_SJUD95zmfF7XxFGK7L0UTg_0c3uLLSi' },   // Supabase LIVE project 'turf-signal-live' (?backend=live). PUBLIC key by design (RLS). Empty of demo data; real companies only.
   BASEMAP: 'esri',
   IMAGERY: 'esri',
   DEFAULT_MODE: 'hybrid',

@@ -26,7 +26,7 @@
 
   // ---- 1-tap invite link: ?token=<random> only. The roster keeps just the SHA-256 of the token (+ 7-day expiry); the invite event carries the
   // profile to the private Sync endpoint, which answers redeem_invite. No name, id or role ever sits in the shareable URL. ----
-  const inviteUrl = token => location.href.split('#')[0].split('?')[0] + '?token=' + token + (DF.dataStore && DF.dataStore.FLAG ? '&backend=supabase' : '');
+  const inviteUrl = token => location.href.split('#')[0].split('?')[0] + '?token=' + token + (DF.dataStore && DF.dataStore.FLAG ? '&backend=' + DF.dataStore.target : '');
   async function copyInvite(id) {
     if (DF.dataStore && DF.dataStore.FLAG) return DF.access.copyFor(id);                  // Supabase mode: invites are made by the seat-checked create_invite RPC, never the old sync event
     const r = DF.roster.get(id); if (!r || !DF.isOwner() || r.role === 'Owner') return null;

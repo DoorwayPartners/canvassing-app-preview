@@ -39,9 +39,9 @@ const leaks = code.filter(f => /AKfycb|AIza[0-9A-Za-z_-]{20}|ya29\.|BEGIN [A-Z ]
 ok(!leaks.length, 'no keys, Apps Script deploy URLs or sheet links in app source', leaks.map(rel));
 const em = code.filter(f => /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.(com|net|org|io|co)\b/.test(read(f)));
 ok(!em.length, 'no email addresses in app source', em.map(rel));
-const brandLeak = js.filter(f => !/brand[\\/]brands\.js$/.test(f) && /Doorway|Summit Door|Greenline/.test(read(f).replace(/(^|\s)\/\/\s.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')));
+const brandLeak = js.filter(f => !/brand[\\/]brands\.js$/.test(f) && /Doorway|Summit Door|Greenline|Turf Signal/.test(read(f).replace(/(^|\s)\/\/\s.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')));
 ok(!brandLeak.length, 'no tenant name hard-coded in app code (brand text lives in brand/brands.js only)', brandLeak.map(rel));
-ok(!/Doorway/.test(html.replace(/<title>[^<]*<\/title>|apple-mobile-web-app-title" content="[^"]*"|<!--[\s\S]*?-->/g, '')), 'index.html carries no tenant text outside the generated title tags');
+ok(!/Doorway|Turf Signal/.test(html.replace(/<title>[^<]*<\/title>|apple-mobile-web-app-title" content="[^"]*"|<!--[\s\S]*?-->/g, '')), 'index.html carries no tenant text outside the generated title tags');
 const big = js.filter(f => read(f).split('\n').length > 300 && !/server\.bundle/.test(f));
 ok(!big.length, 'every module < 300 lines', big.map(rel));
 // 4. brand config complete
@@ -49,7 +49,12 @@ const ctx = { window: {} }; vm.runInNewContext(read(path.join(APP, 'brand', 'bra
 const need = ['appName', 'shortName', 'company', 'initials', 'login.title', 'login.subtitle', 'colors.primary', 'colors.primaryInk', 'colors.theme', 'font.family'];
 const bad = Object.keys(B.tenants).flatMap(id => need.filter(k => !k.split('.').reduce((o, p) => o && o[p], B.tenants[id])).map(k => id + '.' + k));
 ok(!bad.length && B.tenants[B.active] && 'productName' in B.tenants[B.active], Object.keys(B.tenants).length + ' tenants complete; active = ' + B.active, bad);
-ok(B.tenants.doorway && B.tenants.doorway.appName === 'Canvassing App by Doorway Partners', "default web brand = 'Canvassing App by Doorway Partners'");
+ok(B.active === 'turfsignal' && B.tenants.turfsignal.appName === 'Turf Signal' && B.tenants.turfsignal.tagline === 'THE FIELD SALES OPERATING SYSTEM', "default web brand = 'Turf Signal' (tagline THE FIELD SALES OPERATING SYSTEM)");
+ok(B.tenants.doorway && B.tenants.doorway.appName === 'Canvassing App by Doorway Partners', "the Doorway tenant is still there (switchable in the preview)");
+const tsDir = path.join(APP, 'brand', 'turfsignal'), tsNeed = ['mark.svg', 'logo.svg', 'logo-stacked.svg', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'font/Montserrat-ExtraBold.woff2'];
+ok(tsNeed.every(f => fs.existsSync(path.join(tsDir, f))), 'Turf Signal brand files: logo, mark, Option B icon (192 / 512 / maskable), apple icon, self-hosted Montserrat', tsNeed.filter(f => !fs.existsSync(path.join(tsDir, f))));
+ok(!/<image\b|data:image\/jpe?g/.test(tsNeed.filter(f => /svg$/.test(f)).map(f => fs.readFileSync(path.join(tsDir, f), 'utf8')).join('')), 'Turf Signal logo is a clean SVG (no embedded raster)');
+ok(!/style="/.test(html), 'index.html has no inline style attributes');
 ok(Object.keys(B.tenants).every(id => fs.existsSync(path.join(APP, 'brand', id, 'theme.css'))), 'every tenant has its generated theme.css (run node tools/brand.js)');
 console.log('\n' + (fail ? 'FAIL' : 'PASS') + ' ' + pass + '/' + (pass + fail));
 process.exit(fail ? 1 : 0);

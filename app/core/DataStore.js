@@ -1,6 +1,6 @@
 // Canvassing App — DataStore: the one place that decides where the app's data lives.
 //   mock      (default) the app talks to config API_URL exactly as before: the in-browser demo server (API_URL 'demo') or the Apps Script sync URL.
-//   supabase  (opt-in: ?backend=supabase, remembered on this device; ?backend=mock switches back) the SAME sync protocol is answered by Supabase:
+//   supabase  (opt-in: ?backend=supabase = the DEMO project, ?backend=live = the LIVE project; remembered on this device; ?backend=mock switches back) the SAME sync protocol is answered by Supabase:
 //             email + password sign-in, one sync_v1 RPC per sync (idempotent events, delta + cursor pull, RLS), realtime pokes, 24 h re-login.
 // Interface (both backends): DF.dataStore.request(body) → the sync JSON the app already understands ({ action: 'sync' | 'pin_login' | 'redeem_invite' | 'events', ... }).
 // The rest of the app is unchanged: in Supabase mode API_URL becomes 'supabase://sync' and window.fetch answers it (like the demo does for 'demo').
@@ -8,12 +8,13 @@
 (function () {
   'use strict';
   const DF = window.DF; if (!DF) return;
-  const cfg = DF.cfg, SB = cfg.SUPABASE || {}, DAY_MS = 24 * 3600 * 1000, LIB = 'vendor/supabase-js-2.120.0.umd.js';
+  const cfg = DF.cfg, DAY_MS = 24 * 3600 * 1000, LIB = 'vendor/supabase-js-2.120.0.umd.js';
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }, del: k => { try { localStorage.removeItem(k); } catch (e) { /* private mode */ } } };
   const asked = new URLSearchParams(location.search).get('backend');
-  if (asked === 'supabase' || asked === 'mock') ls.set('df.backend', asked);
-  const backend = ls.get('df.backend') === 'supabase' && SB.URL && SB.KEY ? 'supabase' : 'mock';
-  const ds = DF.dataStore = { backend, FLAG: false, SESSION_MS: DAY_MS };
+  if (asked === 'supabase' || asked === 'live' || asked === 'mock') ls.set('df.backend', asked);
+  const want = ls.get('df.backend'), SB = (want === 'live' ? cfg.SUPABASE_LIVE : cfg.SUPABASE) || {};          // ?backend=live → the LIVE project (turf-signal-live); ?backend=supabase → the DEMO project
+  const backend = (want === 'supabase' || want === 'live') && SB.URL && SB.KEY ? 'supabase' : 'mock', target = backend === 'supabase' && want === 'live' ? 'live' : backend === 'supabase' ? 'supabase' : 'mock';
+  const ds = DF.dataStore = { backend, target, FLAG: false, SESSION_MS: DAY_MS };
 
   // ---------- mock: the current behaviour (plain POST to the configured URL) ----------
   ds.request = async body => {
@@ -24,10 +25,10 @@
   if (backend !== 'supabase') return;
 
   // ---------- supabase ----------
-  if (ls.get('df.backend_used') !== 'supabase') { ['df.user', 'df.session', 'df.campaign'].forEach(k => ls.del(k)); }   // a PIN user / session from the mock must never carry over
-  ls.set('df.backend_used', 'supabase');
+  if (ls.get('df.backend_used') !== target) { ['df.user', 'df.session', 'df.campaign'].forEach(k => ls.del(k)); }   // a PIN user / session from the mock must never carry over
+  ls.set('df.backend_used', target);                                                  // demo ↔ live ↔ mock never share a session, a user or local data
   ds.SESSION_MS = Number(ls.get('ca.sb.session_ms')) || DAY_MS;                      // the real length is a per-company setting (session_hours): learned from every sync (session_exp), 24 h until then
-  cfg.DEMO = ''; cfg.API_URL = 'supabase://sync'; cfg.DB_NAME = cfg.DB_NAME + '_sb'; cfg.ROSTER = []; ds.FLAG = true;       // own IndexedDB: mock and Supabase data never mix
+  cfg.DEMO = ''; cfg.API_URL = 'supabase://sync'; cfg.DB_NAME = cfg.DB_NAME + (target === 'live' ? '_live' : '_sb'); cfg.ROSTER = []; ds.FLAG = true;       // own IndexedDB: mock and Supabase data never mix
   const hash0 = location.hash || '', recoveryHash = /(^|[#&])type=recovery(&|$)/.test(hash0), linkError = (/[#&]error_description=([^&]*)/.exec(hash0) || [])[1];
   let inviteTok = (new URLSearchParams(location.search).get('token') || ''); if (!/^[A-Za-z0-9_-]{20,64}$/.test(inviteTok)) inviteTok = '';   // an invite link (?token=) is redeemed by the redeem-invite Edge Function
   let sb = null, loading = null, profile = null, timer = 0, channel = null, pokeAt = 0, pokeTimer = 0, recoveryEvt = false;
@@ -182,13 +183,13 @@
         try {
           if (mode === 'forgot') {
             if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return render('forgot', { err: 'Enter your email address.' });
-            const r = await c.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '?backend=supabase' });
+            const r = await c.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '?backend=' + target });
             return render('forgot', r.error && (r.error.status === 429 || /rate/i.test(r.error.message || '')) ? { err: 'Reset emails are limited right now. Try again in an hour or ask your owner.' } : { err: 'If that email has an account, a reset link is on its way. Check your inbox.', ok: true });
           }
           if (mode === 'reset') {
             if (pass.length < 10) return render('reset', { err: 'Use at least 10 characters.' }); if (pass !== $('sb-pass2').value) return render('reset', { err: 'The two passwords do not match.' });
             const r = await c.auth.updateUser({ password: pass }); if (r.error) return render('reset', { err: friendly(r.error) });
-            await c.auth.signOut(); DF.closeModal('modal-signin'); history.replaceState(null, '', location.pathname + '?backend=supabase');
+            await c.auth.signOut(); DF.closeModal('modal-signin'); history.replaceState(null, '', location.pathname + '?backend=' + target);
             return resolve({ again: true, msg: { err: 'Password updated. Sign in with your new password.', ok: true } });
           }
           if (mode === 'invite') {
@@ -196,7 +197,7 @@
             if (pass.length < 10) return render('invite', { err: 'Use at least 10 characters.' }); if (pass !== $('sb-pass2').value) return render('invite', { err: 'The two passwords do not match.' });
             const rr = await fetch(SB.URL + '/functions/v1/redeem-invite', { method: 'POST', headers: { apikey: SB.KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: inviteTok, email, password: pass }) }), j = await rr.json().catch(() => ({}));
             if (!j.ok) return render('invite', { err: INVITE_ERR[j.error] || 'Could not create the account: try again.' });
-            inviteTok = ''; history.replaceState(null, '', location.pathname + '?backend=supabase');
+            inviteTok = ''; history.replaceState(null, '', location.pathname + '?backend=' + target);
             const r2 = await c.auth.signInWithPassword({ email, password: pass }); if (r2.error) return resolve({ again: true, msg: { err: 'Account created. Sign in with your email and password.', ok: true } });
             const rep2 = await adopt(r2.data.session); if (!rep2) return render('invite', { err: 'Account created, but it has no access yet. Ask your owner.' });
             DF.closeModal('modal-signin'); return resolve({ rep: rep2 });

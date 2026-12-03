@@ -5,14 +5,14 @@
 .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
 
 /* top bar: logo + short name, sync dot, Me */
-.topbar .brand { display: inline-flex; align-items: center; gap: 6px; background: #fff; border-radius: 999px; box-shadow: var(--shadow); font-weight: 700; }
+.topbar .brand { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border-radius: 999px; box-shadow: var(--shadow); font-weight: 700; }
 .brand-logo { width: 22px; height: 22px; border-radius: 6px; }
 .brand-logo.big { width: 56px; height: 56px; border-radius: 14px; }
-.sync-wrap { display: inline-flex; align-items: center; gap: 4px; background: #fff; border-radius: 999px; padding: 8px 10px; box-shadow: var(--shadow); }
+.sync-wrap { display: inline-flex; align-items: center; gap: 4px; background: var(--surface); border-radius: 999px; padding: 8px 10px; box-shadow: var(--shadow); }
 .sync-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: #aeaeb2; }
 .sync-dot.dot-ok { background: #1e8e3e; } .sync-dot.dot-busy { background: #2f80ed; } .sync-dot.dot-wait { background: #f2994a; } .sync-dot.dot-local { background: #aeaeb2; }
 .sync-wrap .queue { font-size: 12px; font-weight: 700; color: var(--muted); }
-.topbar .me { margin-left: auto; background: #fff; border: 0; border-radius: 999px; padding: 8px 12px; font-weight: 700; box-shadow: var(--shadow); }
+.topbar .me { margin-left: auto; background: var(--surface); border: 0; border-radius: 999px; padding: 8px 12px; font-weight: 700; box-shadow: var(--shadow); }
 
 /* card: 6 big buttons, 3 × 2 + More */
 .card .lead-menu, .lead-menu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; overflow: visible; margin: 0; padding: 8px 0 6px; }
@@ -54,7 +54,7 @@
 /* Team panes */
 .team-pane h3 { margin-top: 14px; }
 .team-form { display: grid; gap: 8px; margin-top: 12px; }
-.team-form input, .team-form select, .cx-row input, .ex-grid select, .ex-grid input { padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; min-width: 0; }
+.team-form input, .team-form select, .cx-row input, .ex-grid select, .ex-grid input { padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); min-width: 0; }
 .invite-row input { width: 100%; padding: 10px; margin-top: 8px; }
 .import-head { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
 .map-table select { padding: 6px; border: 1px solid var(--line); border-radius: 8px; max-width: 160px; }
@@ -69,7 +69,7 @@
 /* Connect */
 .cx-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .cx-row input { flex: 1 1 160px; }
-.cx-once { background: #fff8e1; border: 1px solid #f2c94c; border-radius: 12px; padding: 10px; margin: 8px 0; }
+.cx-once { background: var(--tint-warn); border: 1px solid #f2c94c; border-radius: 12px; padding: 10px; margin: 8px 0; }
 .cx-once input { width: 100%; padding: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; margin-bottom: 6px; }
 .cx-sample { background: var(--soft); border-radius: 10px; padding: 10px; font-size: 11px; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; }
 
@@ -91,23 +91,23 @@
 .signin label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
 .signin select, .signin input { padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; }
 .signin-foot { text-align: center; margin-top: 10px; }
-.demo-hint { font-size: 12px; text-align: center; background: #fff8e1; border-radius: 10px; padding: 8px; color: #7a5b00; }
+.demo-hint { font-size: 12px; text-align: center; background: var(--tint-warn); border-radius: 10px; padding: 8px; color: var(--on-warn); }
 
 /* lock north: the compass shows the map can't turn */
 body.lock-north #pill-compass { opacity: .45; }
 .toggle-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-weight: 600; }
 .toggle-row input { width: 22px; height: 22px; accent-color: var(--brand); flex: 0 0 auto; }
 #modal-me label:not(.toggle-row), #modal-export label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 13px; color: var(--muted); }
-#modal-me select, #modal-export select, #modal-export input { padding: 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 15px; background: #fff; color: var(--ink); }
+#modal-me select, #modal-export select, #modal-export input { padding: 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 15px; background: var(--surface); color: var(--ink); }
 .custom-dates { display: flex; gap: 8px; }
 .custom-dates input { flex: 1; min-width: 0; }
 /* Me button: fixed top-right on every tab (it lives outside the views) */
-#me-name { position: fixed; top: calc(10px + var(--safe-t)); right: 12px; z-index: 25; background: #fff; border: 0; border-radius: 999px; padding: 8px 12px; font-weight: 700; box-shadow: var(--shadow); }
+#me-name { position: fixed; top: calc(10px + var(--safe-t)); right: 12px; z-index: 25; background: var(--surface); border: 0; border-radius: 999px; padding: 8px 12px; font-weight: 700; box-shadow: var(--shadow); }
 .view:not(#view-map) .viewhead { padding-right: 90px; }
 
 /* sign-in: a solid branded backdrop (the map starts after sign-in, so nothing blank shows behind the sheet) */
 #modal-signin { background: var(--soft); }
-.signin .rejects.ok { color: #1b7f3b; }   /* Supabase mode: "reset link sent" / "password updated" */
+.signin .rejects.ok { color: var(--on-ok); }   /* Supabase mode: "reset link sent" / "password updated" */
 body:has(#modal-signin.open) .topbar, body:has(#modal-signin.open) .tabs, body:has(#modal-signin.open) #me-name, body:has(#modal-signin.open) .pills { visibility: hidden; }
 
 /* toast: top, under the bar, so it never covers the card buttons or Save */
@@ -124,9 +124,41 @@ body:has(#modal-signin.open) .topbar, body:has(#modal-signin.open) .tabs, body:h
 .grid.wrap .btn { padding: 6px 8px; font-size: 12px; }
 
 /* 3.7 Access + Platform tabs (Supabase mode): seat meter, messages, settings rows. Existing form / grid / toggle styles do the rest. */
-.ac-seats { margin: 4px 0 8px; } .ac-seats meter { display: block; width: 100%; height: 16px; margin: 6px 0 2px; }
-.ac-seats meter.full { accent-color: var(--red, #e31b23); }
-.ac-msg { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #eaf7f0; color: #146c43; font-size: 14px; } .ac-msg.bad { background: #fdecec; color: #b3261e; } .ac-msg[hidden] { display: none; }
+.ac-seats { margin: 4px 0 8px; }
+.ac-seats meter { display: block; width: 100%; height: 16px; margin: 6px 0 2px; border: 0; background: var(--soft, var(--fill)); }
+/* accent-color does not colour a <meter> on WebKit (the phone preview). Style the fill directly. */
+.ac-seats meter::-webkit-meter-bar { background: var(--soft, var(--fill)); border: 0; border-radius: 8px; height: 16px; }
+.ac-seats meter::-webkit-meter-optimum-value,
+.ac-seats meter::-webkit-meter-suboptimum-value,
+.ac-seats meter::-webkit-meter-even-less-good-value { background: var(--brand, #00a3a3); border-radius: 8px; }
+.ac-seats meter.full::-webkit-meter-optimum-value,
+.ac-seats meter.full::-webkit-meter-suboptimum-value,
+.ac-seats meter.full::-webkit-meter-even-less-good-value { background: var(--danger, #e31b23); }
+.ac-seats meter::-moz-meter-bar { background: var(--brand, #00a3a3); border-radius: 8px; }
+.ac-seats meter.full::-moz-meter-bar { background: var(--danger, #e31b23); }
+.ac-seats meter.full { accent-color: var(--danger, #e31b23); }
+.ac-msg { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--tint-ok); color: var(--on-ok); font-size: 14px; } .ac-msg.bad { background: var(--tint-red); color: var(--on-bad); } .ac-msg[hidden] { display: none; }
 .ac-num { display: flex; flex-direction: column; gap: 4px; padding: 10px 0 0; font-weight: 600; font-size: 14px; } .ac-num input { padding: 10px; border: 1px solid var(--line); border-radius: 10px; max-width: 160px; }
 .ac-roles { flex-wrap: wrap; } .ac-roles label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
-.grid select.ac-role-sel { padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.grid select.ac-role-sel { padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+
+/* brand gradient on primary actions (--grad is 'none' for the light tenants) */
+.btn.primary, .pill.active, .rank, .badge { background-image: var(--grad); }
+.brand-logo.full { width: auto; height: 84px; border-radius: 0; max-width: 100%; }
+.signin-brand:has(.brand-logo.full) .brand-name { display: none; }
+.brand-logo.splash-logo.full { height: auto; width: min(220px, 62vw); }
+.brand-name { font-weight: 800; letter-spacing: .01em; }
+/* splash (shown by core/Brand.js while the app loads; only brands with a tagline get one) */
+.splash { position: fixed; inset: 0; z-index: 90; display: none; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(28px + var(--safe-t)) 28px calc(40px + var(--safe-b));
+  background: radial-gradient(120% 60% at 50% 45%, var(--surface) 0%, var(--bg) 70%); color: var(--muted); pointer-events: none; transition: opacity .35s ease; }
+.splash.on { display: flex; } .splash.out { opacity: 0; }
+.splash-tag { margin: 0; font-size: 10px; font-weight: 600; letter-spacing: .14em; text-align: center; }
+.splash-logo { width: min(220px, 62vw); height: auto; }
+.splash-foot { width: min(280px, 72vw); text-align: center; font-size: 12px; }
+.splash-bar { height: 5px; border-radius: 999px; background: var(--fill); border: 1px solid var(--line); overflow: hidden; margin-bottom: 8px; }
+.splash-bar span { display: block; height: 100%; width: 38%; border-radius: 999px; background: linear-gradient(90deg, var(--accent2-deep), var(--accent2-bright)); animation: splash-run 1.3s ease-in-out infinite; }
+@keyframes splash-run { 0% { transform: translateX(-100%); } 100% { transform: translateX(270%); } }
+@media (prefers-reduced-motion: reduce) { .splash-bar span { animation: none; width: 60%; } }
+/* form fields follow the theme (light tenants keep white fields) */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { background-color: var(--field); color: var(--ink); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }

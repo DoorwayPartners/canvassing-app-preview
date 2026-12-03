@@ -16,13 +16,22 @@
     document.title = DF.brand.name;
     const meta = DF.$('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', t.colors.theme);
     const logo = /\.svg$/.test(t.logoMark || '') ? t.logoMark : 'brand/' + id + '/logo.svg';
-    DF.$$('.brand-logo').forEach(img => img.setAttribute('src', logo));
-    const txt = { appName: DF.brand.name, shortName: t.shortName, company: t.company, loginTitle: t.login.title, loginSubtitle: t.login.subtitle, loginFooter: t.login.footer };
+    DF.$$('.brand-logo').forEach(img => { const full = img.hasAttribute('data-full') && t.logoFull; img.setAttribute('src', full ? t.logoFull : logo); img.classList.toggle('full', !!full); });   // [data-full] logos use the stacked lockup when the brand has one
+    const txt = { appName: DF.brand.name, shortName: t.shortName, company: t.company, loginTitle: t.login.title, loginSubtitle: t.login.subtitle, loginFooter: t.login.footer, tagline: t.tagline || '' };
     const nm = DF.$('#brand-name'); if (nm) nm.textContent = t.shortName;
     DF.$$('[data-brand]').forEach(el => { const v = txt[el.dataset.brand]; if (v !== undefined) el.textContent = v; });
     const inst = DF.$('#install-text'); if (inst) inst.textContent = 'Install ' + t.shortName + ' on your home screen';
-    document.body.classList.toggle('demo', preview());
+    document.body.classList.toggle('demo', preview()); splash(!!t.tagline);
     return DF.brand;
+  }
+  // splash: tagline + logo + "Connecting…" bar. Shown at launch (brands with a tagline), fades out once the page has loaded (min 0.9 s) — never blocks taps.
+  const t0 = Date.now(); let splashDone = false;
+  function splash(want) {
+    const el = DF.$('#splash'); if (!el) return;
+    if (!want || splashDone) { el.classList.remove('on', 'out'); return; }
+    el.classList.add('on'); if (el.dataset.armed) return; el.dataset.armed = '1';
+    const hide = () => setTimeout(() => { splashDone = true; el.classList.add('out'); setTimeout(() => el.classList.remove('on'), 400); }, Math.max(0, 900 - (Date.now() - t0)));
+    if (document.readyState === 'complete') hide(); else window.addEventListener('load', hide);
   }
   function set(id) { if (!B.tenants[id]) return null; DF.store.set('brand', id); return apply(id); }
   const list = () => Object.keys(B.tenants).map(id => ({ id, name: B.tenants[id].productName || B.tenants[id].appName }));

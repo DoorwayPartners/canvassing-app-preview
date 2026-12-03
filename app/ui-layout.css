@@ -2,7 +2,7 @@
    Reuses the original Field map pills. Loaded last so these rules win. Zero inline styles. */
 
 /* Filter pill lights up when a filter is on */
-#pill-filter.on { background: var(--red, #e31b23); color: #fff; }
+#pill-filter.on { background: var(--red, #e31b23); color: var(--brand-ink); }
 #pill-filter .badge { top: -4px; right: -4px; }
 
 /* layers sheet is map type only (overlay switches live in Settings) */

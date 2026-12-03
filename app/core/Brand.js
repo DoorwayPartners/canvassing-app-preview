@@ -17,11 +17,11 @@
     const meta = DF.$('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', t.colors.theme);
     const logo = /\.svg$/.test(t.logoMark || '') ? t.logoMark : 'brand/' + id + '/logo.svg';
     DF.$$('.brand-logo').forEach(img => { const full = img.hasAttribute('data-full') && t.logoFull; img.setAttribute('src', full ? t.logoFull : logo); img.classList.toggle('full', !!full); });   // [data-full] logos use the stacked lockup when the brand has one
-    const txt = { appName: DF.brand.name, shortName: t.shortName, company: t.company, loginTitle: t.login.title, loginSubtitle: t.login.subtitle, loginFooter: t.login.footer, tagline: t.tagline || '' };
+    const txt = { appName: DF.brand.name, shortName: t.shortName, company: t.company, loginTitle: t.login.title, loginSubtitle: t.login.subtitle, loginFooter: t.login.footer, tagline: t.tagline || '', kicker: t.kicker || '', connecting: t.connecting || 'Connecting…', connectingSub: t.connectingSub || '' };
     const nm = DF.$('#brand-name'); if (nm) nm.textContent = t.shortName;
     DF.$$('[data-brand]').forEach(el => { const v = txt[el.dataset.brand]; if (v !== undefined) el.textContent = v; });
     const inst = DF.$('#install-text'); if (inst) inst.textContent = 'Install ' + t.shortName + ' on your home screen';
-    document.body.classList.toggle('demo', preview()); splash(!!t.tagline);
+    document.body.classList.toggle('demo', preview()); document.body.classList.toggle('has-hud', !!t.hud); splash(!!t.tagline);
     return DF.brand;
   }
   // splash: tagline + logo + "Connecting…" bar. Shown at launch (brands with a tagline), fades out once the page has loaded (min 0.9 s) — never blocks taps.

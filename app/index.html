@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' https://unpkg.com; img-src 'self' data: blob: https://mt0.google.com https://mt1.google.com https://mt2.google.com https://mt3.google.com https://server.arcgisonline.com https://basemap.nationalmap.gov https://tiles.openfreemap.org; connect-src 'self' https: wss://hbxwuohcguaymnioodvu.supabase.co wss://iuuzdxbpwisnseayexlc.supabase.co; worker-src 'self' blob:; child-src 'self' blob:; font-src 'self' data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
-  <meta name="theme-color" content="#0b0e14">
+  <meta name="theme-color" content="#090d16">
   <meta name="robots" content="noindex, nofollow">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Turf Signal">
@@ -62,6 +62,7 @@
   <script src="ui/TopTabs.js" defer></script>
   <script src="ui/ListView.js" defer></script>
   <script src="ui/Leaderboard.js" defer></script>
+  <script src="ui/TodayHud.js" defer></script>
   <script src="ui/LeadImport.js" defer></script>
   <script src="ui/Export.js" defer></script>
   <script src="ui/Team.js" defer></script>
@@ -87,6 +88,13 @@
       <span class="brand"><img class="brand-logo" id="brand-logo" src="brand/doorway/logo.svg" alt=""><span class="brand-name" id="brand-name">Canvassing App</span></span>
       <span class="sync-wrap"><span id="sync-state" class="sync-dot dot-local" role="status" aria-label="Sync"></span><span id="sync-queue" class="queue"></span></span>
     </header>
+    <button type="button" id="hud-pill" class="hud-pill" aria-expanded="false" aria-controls="hud-card"><b class="hud-live" aria-hidden="true">●</b><span id="hud-pill-text">Active Territory</span></button>
+    <section id="hud-card" class="hud-card" aria-label="My Today" hidden>
+      <div class="hud-head"><h3>My Today</h3><button type="button" class="x" id="hud-close" aria-label="Close My Today">×</button></div>
+      <div class="hud-kpis"><div class="hud-kpi"><b id="hud-contacts">0</b><span>Contacts</span></div><div class="hud-kpi accent"><b id="hud-closes">0</b><span>Closes / Upgrades</span></div></div>
+      <div class="hud-box"><p class="hud-label" id="hud-bench-text">Optional Target</p><progress id="hud-bench" class="hud-bar" max="1" value="0"></progress></div>
+      <div class="hud-box hud-signal"><p class="hud-label">Latest Signal</p><p id="hud-signal">Nothing logged yet today</p></div>
+    </section>
     <div id="turf-badge" class="turf-badge" hidden>👆 Draw turf with your finger</div>
     <div id="basemap-menu" class="basemap-menu layers-sheet" role="menu" aria-label="Map type">
       <p class="ls-h">Map type</p>
@@ -362,8 +370,9 @@
   <p id="signin-err" class="rejects"></p><button class="btn primary wide" type="submit">Sign in</button>
   <p class="muted small signin-foot" data-brand="loginFooter"></p></form></div>
 
-<div id="splash" class="splash" aria-hidden="true"><p class="splash-tag" data-brand="tagline"></p><img class="brand-logo splash-logo" data-full src="brand/turfsignal/logo-stacked.svg" alt="">
-  <div class="splash-foot"><div class="splash-bar"><span></span></div><p class="splash-msg">Connecting…</p></div></div>
+<div id="splash" class="splash" aria-hidden="true"><div class="splash-top"><p class="splash-kicker" data-brand="kicker"></p><p class="splash-tag" data-brand="tagline"></p></div>
+  <img class="brand-logo splash-logo" data-full src="brand/turfsignal/logo-stacked.svg" alt="">
+  <div class="splash-foot"><p class="splash-msg" data-brand="connecting">Connecting…</p><div class="splash-bar"><span></span></div><p class="splash-sub" data-brand="connectingSub"></p></div></div>
 
 <div id="toast" class="toast" role="status"><span id="toast-msg"></span><button type="button" id="toast-action" hidden></button></div>
 </body>

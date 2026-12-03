@@ -1,13 +1,13 @@
 {
-  "name": "Turf Signal",
-  "short_name": "Turf Signal",
+  "name": "TurfSignal — Field Sales OS",
+  "short_name": "TurfSignal",
   "description": "Turf Signal — door-to-door canvassing map",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b0e14",
-  "theme_color": "#0b0e14",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
   "icons": [
     {
       "src": "brand/turfsignal/icon-192.png",

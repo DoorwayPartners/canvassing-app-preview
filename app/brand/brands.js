@@ -4,17 +4,25 @@
 window.CA_BRANDS = {
   active: 'turfsignal',
   tenants: {
-    turfsignal: {                                             // Turf Signal — dark navy + orange→blue (colours sampled from brand-src/turfsignal/brand-board-reference.jpg)
+    turfsignal: {                                             // Turf Signal — "TurfSignal Brand & UI Implementation Spec" (owner): --ts-* tokens below ARE the source of truth; the app's own variables alias them
       appName: 'Turf Signal', shortName: 'Turf Signal', productName: '', company: 'Turf Signal',
       initials: 'TS', logoMark: 'brand/turfsignal/mark.svg', logoFull: 'brand/turfsignal/logo-stacked.svg', custom: true,   // custom: hand-made icon/logo files in brand/turfsignal/ (tools/make_turfsignal_assets.py) — brand.js does not overwrite them
-      tagline: 'THE FIELD SALES OPERATING SYSTEM',
+      tagline: 'THE FIELD SALES OPERATING SYSTEM', kicker: 'TERRITORY INTELLIGENCE', connecting: 'Establishing Signal...', connectingSub: 'Syncing Territory...', hud: true, manifestName: 'TurfSignal — Field Sales OS', manifestShort: 'TurfSignal',   // manifest name / short_name exactly as in the spec (section 5)
       login: { title: 'Welcome back', subtitle: 'Sign in to see your turf', footer: 'Turf Signal · The field sales operating system' },
-      colors: { primary: '#ff7a0e', primaryInk: '#0b0e14', ink: '#f4f6fa', muted: '#a3afbf', line: '#2a3647', bg: '#0b0e14', soft: '#1f2a3c', theme: '#0b0e14',
-        surface: '#151b27', glass: 'rgba(21, 27, 39, .94)', fill: '#1f2a3c', tintRed: '#3a1f22', tintWarn: '#3a2c14', tintInfo: '#142c44', tintOk: '#12301f',
-        onWarn: '#ffb35c', onInfo: '#7cc4f0', onOk: '#5ed48a', onBad: '#ff8a80', toastBg: '#2a3647', accent2: '#38a1db', accent2Bright: '#34bbea', accent2Deep: '#1e70b9', accentDeep: '#ff5e18', amber: '#ff8a0c',
-        grad: 'linear-gradient(135deg, #ff8a0c 0%, #ff6a12 100%)', field: '#0f141d', danger: '#ef4444', scheme: 'dark' },
-      font: { family: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif', heading: '"Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-        face: { family: 'Montserrat', file: 'font/Montserrat-ExtraBold.woff2', weight: 800 } }
+      tokens: {                                               // spec section 1, verbatim
+        '--ts-bg-void': '#060911', '--ts-bg-navy': '#090D16', '--ts-bg-card': '#111827', '--ts-bg-elevated': '#182235', '--ts-border-subtle': 'rgba(148, 163, 184, 0.14)', '--ts-border-glow': 'rgba(255, 107, 26, 0.45)',
+        '--ts-orange': '#FF6B1A', '--ts-orange-bright': '#FF8533', '--ts-orange-glow': 'rgba(255, 107, 26, 0.35)', '--ts-blue': '#0EA5E9', '--ts-blue-deep': '#2563EB', '--ts-blue-glow': 'rgba(14, 165, 233, 0.35)',
+        '--ts-text-primary': '#F8FAFC', '--ts-text-secondary': '#94A3B8', '--ts-text-muted': '#64748B', '--ts-status-active': '#10B981', '--ts-status-warning': '#F59E0B', '--ts-status-burned': '#EF4444',
+        '--ts-font-display': "'Space Grotesk', 'Inter', system-ui, -apple-system, sans-serif", '--ts-font-body': "'Inter', system-ui, -apple-system, sans-serif", '--ts-radius-card': '16px', '--ts-radius-pill': '9999px' },
+      colors: { primary: '#ff6b1a', primaryInk: '#090d16', ink: '#f8fafc', muted: '#94a3b8', line: 'rgba(148, 163, 184, 0.14)', bg: '#090d16', soft: '#182235', theme: '#090d16',   // literals = manifest / meta theme-color; the CSS uses the aliases below
+        surface: '#111827', glass: 'rgba(17, 24, 39, .94)', fill: '#182235', tintRed: 'rgba(239, 68, 68, .16)', tintWarn: 'rgba(245, 158, 11, .16)', tintInfo: 'rgba(14, 165, 233, .16)', tintOk: 'rgba(16, 185, 129, .16)',
+        onWarn: '#fbbf24', onInfo: '#7dd3fc', onOk: '#34d399', onBad: '#fca5a5', toastBg: '#1e293b', accent2: '#0ea5e9', accent2Bright: '#38bdf8', accent2Deep: '#2563eb', accentDeep: '#ff5500', amber: '#f59e0b',
+        grad: 'linear-gradient(135deg, #ff8533 0%, #ff6b1a 100%)', field: '#060911', danger: '#ef4444', scheme: 'dark' },
+      alias: { primary: '--ts-orange', primaryInk: '--ts-bg-navy', ink: '--ts-text-primary', muted: '--ts-text-secondary', line: '--ts-border-subtle', bg: '--ts-bg-navy', soft: '--ts-bg-elevated', surface: '--ts-bg-card', fill: '--ts-bg-elevated',
+        accent2: '--ts-blue', accent2Deep: '--ts-blue-deep', accentDeep: '--ts-orange', amber: '--ts-status-warning', danger: '--ts-status-burned', field: '--ts-bg-void', grad: '' },
+      vars: { '--radius': 'var(--ts-radius-card)' },
+      font: { family: 'var(--ts-font-body)', heading: 'var(--ts-font-display)',
+        faces: [{ family: 'Space Grotesk', file: 'font/SpaceGrotesk-Bold.woff2', weight: 700 }, { family: 'Inter', file: 'font/Inter-Regular.woff2', weight: 400 }, { family: 'Inter', file: 'font/Inter-SemiBold.woff2', weight: 600 }] }
     },
     doorway: {
       appName: 'Canvassing App by Doorway Partners', shortName: 'Canvassing', productName: '', company: 'Doorway Partners',

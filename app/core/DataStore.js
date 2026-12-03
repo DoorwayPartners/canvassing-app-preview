@@ -26,6 +26,7 @@
   // ---------- supabase ----------
   if (ls.get('df.backend_used') !== 'supabase') { ['df.user', 'df.session', 'df.campaign'].forEach(k => ls.del(k)); }   // a PIN user / session from the mock must never carry over
   ls.set('df.backend_used', 'supabase');
+  ds.SESSION_MS = Number(ls.get('ca.sb.session_ms')) || DAY_MS;                      // the real length is a per-company setting (session_hours): learned from every sync (session_exp), 24 h until then
   cfg.DEMO = ''; cfg.API_URL = 'supabase://sync'; cfg.DB_NAME = cfg.DB_NAME + '_sb'; cfg.ROSTER = []; ds.FLAG = true;       // own IndexedDB: mock and Supabase data never mix
   const hash0 = location.hash || '', recoveryHash = /(^|[#&])type=recovery(&|$)/.test(hash0), linkError = (/[#&]error_description=([^&]*)/.exec(hash0) || [])[1];
   let inviteTok = (new URLSearchParams(location.search).get('token') || ''); if (!/^[A-Za-z0-9_-]{20,64}$/.test(inviteTok)) inviteTok = '';   // an invite link (?token=) is redeemed by the redeem-invite Edge Function
@@ -46,12 +47,15 @@
   const claims = tok => { try { return b64(String(tok).split('.')[1]); } catch (e) { return {}; } };
   // the login moment = the JWT's password-sign-in stamp (never changes when the token refreshes) = the server session's created_at
   const loginMs = s => { const c = claims(s && s.access_token), t = (c.amr && c.amr[0] && c.amr[0].timestamp) || c.iat; return (t ? t * 1000 : Date.now()); };
-  const expMs = s => loginMs(s) + DAY_MS;
+  const expMs = s => loginMs(s) + ds.SESSION_MS;
   ds.expMs = expMs;
   async function session() { const c = await client(), r = await c.auth.getSession(); return r && r.data && r.data.session || null; }
   let ending = null;
   const endSession = () => ending || (ending = client().then(c => c.auth.signOut()).catch(() => {}).then(() => setTimeout(() => { ending = null; }, 3000)));   // one sign-out however many paths notice the expiry (a second one would 403)
-  let lapsedAt = 0, ENDED = 'Your 24-hour sign-in ended. Sign in again.';
+  let lapsedAt = 0, ENDED = '';
+  const hoursNow = () => Math.round(ds.SESSION_MS / 36e5), setEnded = () => { ENDED = 'Your ' + hoursNow() + '-hour sign-in ended. Sign in again.'; }; setEnded();
+  // server session_exp = the session's start + the company's session_hours: keep the phone's timer in step with it
+  function learnHours(j, s) { const ms = j && j.session_exp && s ? Number(j.session_exp) - loginMs(s) : 0; if (ms >= 36e5 * 0.9 && ms <= 36e5 * 169) { const h = Math.round(ms / 36e5) * 36e5; if (h !== ds.SESSION_MS) { ds.SESSION_MS = h; ls.set('ca.sb.session_ms', String(h)); setEnded(); } } }
   async function fresh() { const s = await session(); if (s && Date.now() >= expMs(s)) { lapsedAt = Date.now(); endSession(); } return s && Date.now() < expMs(s) ? s : null; }
 
   // ---------- the sync protocol, answered by Supabase ----------
@@ -63,9 +67,13 @@
     let r = await c.rpc('sync_v1', { req });
     if (r.error && (r.status === 401 || /jwt|expired/i.test(r.error.message || ''))) { const rf = await c.auth.refreshSession(); if (rf.error) return { ok: false, error: 'auth' }; r = await c.rpc('sync_v1', { req }); }
     if (r.error) { if (!r.status) throw new TypeError('network'); return { ok: false, error: r.status === 401 || r.status === 403 ? 'auth' : 'server', detail: String(r.error.message || '').slice(0, 200) }; }
+    learnHours(r.data, s);
     return r.data;
   }
   ds.request = request;
+  // admin RPCs (seats, roster, settings, platform view): same fresh-session rule as sync; every answer is { ok, ... } and the SERVER decides what is allowed
+  ds.rpc = async (fn, args) => { const c = await client(), s = await fresh(); if (!s) return { ok: false, error: 'auth', message: 'Sign in again.' };
+    const r = await c.rpc(fn, args || {}); if (r.error) return { ok: false, error: 'server', message: String(r.error.message || 'Something went wrong').slice(0, 160) }; return r.data; };
   const real = window.fetch.bind(window);
   window.fetch = function (u, o) {
     const url = typeof u === 'string' ? u : u && u.url;
@@ -139,7 +147,7 @@
       + '<label id="sb-pass2-row" hidden><span>Confirm password</span><input id="sb-pass2" name="password2" type="password" autocomplete="new-password" maxlength="72"></label>';
     err.before(rows);
     err.insertAdjacentHTML('afterend', '<button class="btn primary wide" id="sb-submit" type="submit">Sign in</button><button class="btn wide" id="sb-forgot" type="button">Forgot password?</button><button class="btn wide" id="sb-back" type="button" hidden>Back to sign in</button><button class="btn wide" id="sb-demo" type="button">Use the offline demo instead</button>');
-    foot.textContent = 'Signed-in sessions last 24 hours.';
+    foot.textContent = 'Signed-in sessions last ' + hoursNow() + ' hours.';
     $('sb-demo').onclick = () => { ls.set('df.backend', 'mock'); ['df.user', 'df.session', 'df.campaign'].forEach(k => ls.del(k)); location.href = location.pathname + '?backend=mock'; };
     return f;
   }

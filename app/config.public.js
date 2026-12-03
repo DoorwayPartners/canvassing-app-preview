@@ -6,7 +6,7 @@ window.DF_CONFIG = (function () {
   ENV_KEYS.forEach(k => { if (typeof src[k] === 'string') env[k] = src[k]; });   // whitelist: config.env.js can never inject a roster
   try { if (env.API_URL) localStorage.setItem('df.env_api', env.API_URL); else { const last = localStorage.getItem('df.env_api'); if (/^https:\/\//.test(last || '')) env.API_URL = last; } } catch (e) { /* private mode */ }
   return Object.assign({
-  VERSION: '3.6.0',
+  VERSION: '3.7.0',
   ORG_ID: 'default',
   DB_NAME: 'canvassing_app',     // IndexedDB name on the phone
   API_URL: '',                 // stays blank here: the Sync URL lives in config.env.js ('demo' = the in-browser preview backend with fake data)

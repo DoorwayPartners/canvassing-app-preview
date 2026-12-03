@@ -68,6 +68,9 @@
   <script src="ui/Settings.js" defer></script>
   <script src="ui/AdminRoster.js" defer></script>
   <script src="ui/Connect.js" defer></script>
+  <script src="ui/AccessForm.js" defer></script>
+  <script src="ui/Access.js" defer></script>
+  <script src="ui/Platform.js" defer></script>
   <script src="map/PinStudio.js" defer></script>
   <script src="map/PinDrop.js" defer></script>
   <script src="ui/CardPlus.js" defer></script>
@@ -143,7 +146,7 @@
 
   <section id="view-admin" class="view" aria-label="Settings">
     <header class="viewhead"><h1>Settings</h1></header>
-    <div class="seg team-seg" role="tablist"><button type="button" class="on" data-team="settings">Settings</button><button type="button" class="manager-only" data-team="reps">Team</button><button type="button" class="manager-only" data-team="import">Import</button><button type="button" class="manager-only" data-team="history">History</button><button type="button" class="manager-only" data-team="pins">Pins</button><button type="button" class="owner-only" data-team="connect">Connect</button></div>
+    <div class="seg team-seg" role="tablist"><button type="button" class="on" data-team="settings">Settings</button><button type="button" class="manager-only" data-team="reps">Team</button><button type="button" class="manager-only" data-team="access" hidden>Access</button><button type="button" class="manager-only" data-team="import">Import</button><button type="button" class="manager-only" data-team="history">History</button><button type="button" class="manager-only" data-team="pins">Pins</button><button type="button" class="owner-only" data-team="connect">Connect</button><button type="button" data-team="platform" hidden>Platform</button></div>
 
     <div class="team-pane" data-pane="settings">
       <h3>Key</h3>
@@ -180,6 +183,28 @@
       <div class="pv-scroll" data-fit><table class="grid wrap"><thead><tr><th>Name</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody id="team-body"></tbody></table></div>
       <div id="invite-row" class="invite-row" hidden><input id="invite-out" readonly aria-label="Invite link"></div>
       <form id="team-form" class="team-form"><h3>Add or update a rep</h3><input id="tm-name" placeholder="Full name" maxlength="40" aria-label="Full name"><select id="tm-role" aria-label="Role"><option>Agent</option><option>Manager</option></select><select id="tm-camp" hidden aria-label="List"></select><input id="tm-pin" inputmode="numeric" maxlength="6" placeholder="6-digit PIN (optional)" autocomplete="off" aria-label="PIN"><button class="btn primary" type="submit">Save rep</button></form>
+    </div>
+
+    <div class="team-pane" data-pane="access" hidden>
+      <p class="muted small" id="ac-denied" hidden>Only owners and managers can manage the team.</p>
+      <div id="ac-main">
+        <div id="ac-seats" class="ac-seats" hidden><b id="ac-seat-text"></b><meter id="ac-meter" min="0" max="1" value="0"></meter><p class="muted small" id="ac-seat-note"></p></div>
+        <p class="ac-msg" id="ac-msg" role="status" hidden></p>
+        <p class="muted small" id="ac-note" hidden></p>
+        <form id="ac-invite" class="team-form" hidden><h3>Invite someone</h3><input id="ac-name" placeholder="Full name" maxlength="40" autocomplete="off" aria-label="Full name"><input id="ac-rep" placeholder="Rep ID (from the name)" maxlength="40" autocomplete="off" autocapitalize="none" aria-label="Rep ID"><select id="ac-role" aria-label="Role"></select><button type="submit" class="btn primary" id="ac-go">Create invite link</button></form>
+        <div id="ac-link-row" class="invite-row" hidden><input id="ac-link" readonly aria-label="Invite link"></div>
+        <div class="pv-scroll" data-fit><table class="grid wrap"><thead><tr><th>Name</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody id="ac-body"></tbody></table></div>
+        <div id="ac-settings" hidden><h3>Company settings</h3><p class="muted small" id="ac-limit-note"></p><div id="ac-set-form"></div><div class="pv-actions"><button type="button" class="btn primary" id="ac-save">Save settings</button><button type="button" class="btn" id="ac-reset">Standard settings</button></div></div>
+      </div>
+    </div>
+
+    <div class="team-pane" data-pane="platform" hidden>
+      <p class="muted small">Platform admins only. Every company, its seats and its settings. Changes apply at once.</p>
+      <p class="ac-msg" id="pl-msg" role="status" hidden></p>
+      <div class="pv-scroll" data-fit><table class="grid wrap"><thead><tr><th>Company</th><th>Seats</th><th>Owner</th><th></th></tr></thead><tbody id="pl-body"></tbody></table></div>
+      <div id="pl-edit" hidden><h3 id="pl-edit-title"></h3><div id="pl-set-form"></div><div class="pv-actions"><button type="button" class="btn primary" id="pl-save">Save this company</button></div></div>
+      <h3>Default settings</h3><p class="muted small">Used by every company that has no setting of its own.</p>
+      <div id="pl-defaults"></div><div class="pv-actions"><button type="button" class="btn" id="pl-save-defaults">Save defaults</button></div>
     </div>
 
     <div class="team-pane" data-pane="import" hidden>

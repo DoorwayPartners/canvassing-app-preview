@@ -10,6 +10,9 @@
   let pane = 'settings';
 
   function show(p) {
+    if (DF.dataStore && DF.dataStore.FLAG && p === 'reps') p = 'access';                 // Supabase mode: the Access tab replaces the PIN-era Team list
+    if (p === 'access' && !(DF.dataStore && DF.dataStore.FLAG)) p = 'reps';
+    if (p === 'platform' && !(DF.access && DF.access.isPlatform())) p = 'settings';
     if (p === 'connect' && !DF.isOwner()) p = DF.isManager() ? 'reps' : 'settings';
     if (p !== 'settings' && !DF.isManager()) p = 'settings';
     pane = p;
@@ -25,6 +28,7 @@
   // profile to the private Sync endpoint, which answers redeem_invite. No name, id or role ever sits in the shareable URL. ----
   const inviteUrl = token => location.href.split('#')[0].split('?')[0] + '?token=' + token + (DF.dataStore && DF.dataStore.FLAG ? '&backend=supabase' : '');
   async function copyInvite(id) {
+    if (DF.dataStore && DF.dataStore.FLAG) return DF.access.copyFor(id);                  // Supabase mode: invites are made by the seat-checked create_invite RPC, never the old sync event
     const r = DF.roster.get(id); if (!r || !DF.isOwner() || r.role === 'Owner') return null;
     const token = DF.newToken(), h = await DF.sha256(token), exp = Date.now() + 7 * 864e5;
     await DF.roster.save(DF.roster.all().map(x => x.id === r.id ? Object.assign({}, x, { invite: { h, exp } }) : x));
